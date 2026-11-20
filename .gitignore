@@ -28,3 +28,6 @@ indirgen-yedek-*.zip
 # Site tools and UI tests (their package-lock.json pins them)
 /site/tools/node_modules/
 /tools/ui-tests/node_modules/
+
+# Private technical notes (home network details); kept out of the repository
+/INDIRGEN-TEKNIK.md
