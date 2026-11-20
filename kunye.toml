@@ -1,0 +1,37 @@
+# kunye.toml — application manifest, Künye 1.0 (yfthcn/kunye).
+# The version is also `var version` in main.go (build.sh overrides it from the
+# git tag); keep both equal.
+
+[app]
+name = "indirgen"
+vendor = "kaktusdev"
+display-name = "İndirgen"
+version = "1.0.1"
+description = "Self-hosted media downloader: yt-dlp and gallery-dl behind one web interface, always on the latest stable engines."
+description-tr = "yt-dlp ve gallery-dl'i tek web arayüzünde toplayan, motorlarını hep en son kararlı sürümde tutan, kendi bilgisayarında çalışan medya indirici."
+kind = "web"
+license = "MIT"
+repository = "https://github.com/yfthcn/indirgen"
+homepage = "https://kaktusdev.net"
+languages = ["tr", "en"]
+
+[build]
+command = "./build.sh"
+artifacts = "dist/"
+
+[run]
+command = "indirgen serve"
+
+[install]
+# Settings, engines, queue, cookies and sessions all live in the one data
+# folder (INDIRGEN_DATA overrides it); there is no separate config, cache or
+# state folder. Downloads (default ~/Downloads/İndirgen) are the user's and
+# are never removed.
+bin = "~/.local/bin/indirgen"
+data = "~/.local/share/indirgen/"
+extra = [
+  "~/.config/systemd/user/indirgen.service",
+  "~/.local/share/applications/indirgen.desktop",
+  "~/.local/share/icons/hicolor/scalable/apps/indirgen.svg",
+]
+uninstall = "indirgen uninstall -purge"
