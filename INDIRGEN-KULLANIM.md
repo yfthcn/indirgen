@@ -202,7 +202,7 @@ sudo ufw allow in on <wg-arayüzü> to any port 8899 proto tcp         # VPN ara
 sudo ufw allow in on <wg-arayüzü> from <telefonun-VPN-IP'si>          # yalnızca telefona tam erişim
 ```
 
-WireGuard arayüzünün adını bul: `ip -br a | grep 10.10.0`. VPN sunucusu istemciler arası trafiği kısıtlıyorsa (ör. Kut), telefon → bilgisayar izni orada da verilmeli (Kut: Erişim profilleri).
+WireGuard arayüzünün adını bul: `ip -br a` (VPN adresinin yazdığı satır, çoğunlukla `wg0`). VPN sunucusu istemciler arası trafiği kısıtlıyorsa telefon → bilgisayar izni orada da verilmeli.
 
 ---
 
