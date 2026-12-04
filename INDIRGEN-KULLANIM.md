@@ -1,6 +1,6 @@
 # İndirgen — Kurulum, kullanım ve kaldırma
 
-> Yapıştır, indir. Sürüm: **1.0.1** (30 Ekim 2026)
+> Yapıştır, indir. Sürüm: **1.1.0** (4 Aralık 2026)
 > Repo: https://github.com/yfthcn/indirgen · Site: https://yfthcn.github.io/indirgen/
 
 yt-dlp ve gallery-dl'i tek web arayüzünde toplayan, kendi bilgisayarında ya da sunucunda çalışan tek kişilik medya indirici. Tek Go binary'si, bağımlılık yok, hesap ve telemetri yok. Motorları (yt-dlp, gallery-dl, ffmpeg, Deno) kendisi kurar ve günceller.
