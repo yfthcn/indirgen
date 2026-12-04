@@ -135,6 +135,10 @@ func runConfig(dataDir, listen, library string) *Config {
 	if abs, err := filepath.Abs(dataDir); err == nil {
 		dataDir = abs // the unit file needs an absolute path
 	}
+	dataDir, err := migrateDataDir(dataDir)
+	if err != nil {
+		fatal(err)
+	}
 	cfg, err := LoadConfig(dataDir)
 	if err != nil {
 		fatal(err)
@@ -160,7 +164,8 @@ func installedConfig(dataDir string, dataFlag bool) *Config {
 			dataDir = d
 		}
 	}
-	return PeekConfig(dataDir)
+	to, from := legacyDataMove(dataDir)
+	return PeekConfig(cmp.Or(from, to))
 }
 
 // runUpdate is "indirgen update": install the newest release, if any.

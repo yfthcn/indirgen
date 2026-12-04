@@ -10,8 +10,8 @@ import (
 )
 
 func TestUnitAndDesktopFiles(t *testing.T) {
-	u := unitFile("/home/a b/.local/bin/indirgen", "/home/a b/.local/share/indirgen")
-	if !strings.Contains(u, `ExecStart="/home/a b/.local/bin/indirgen" serve -data "/home/a b/.local/share/indirgen"`) ||
+	u := unitFile("/home/a b/.local/bin/indirgen", "/home/a b/.local/share/kaktusdev/indirgen")
+	if !strings.Contains(u, `ExecStart="/home/a b/.local/bin/indirgen" serve -data "/home/a b/.local/share/kaktusdev/indirgen"`) ||
 		!strings.Contains(u, "WantedBy=default.target") {
 		t.Fatal(u)
 	}
@@ -48,7 +48,7 @@ func TestUserPathsFollowXDG(t *testing.T) {
 }
 
 func TestUnitDataDirRoundTrip(t *testing.T) {
-	for _, dir := range []string{"/home/u/.local/share/indirgen", "/home/a b/veri", `/home/u/100%/$HOME/"x"`} {
+	for _, dir := range []string{"/home/u/.local/share/kaktusdev/indirgen", "/home/a b/veri", `/home/u/100%/$HOME/"x"`} {
 		got := unitDataDir(writeUnit(t, unitFile("/home/u/.local/bin/indirgen", dir)))
 		if got != dir {
 			t.Errorf("%q → %q", dir, got)
@@ -120,7 +120,7 @@ func TestPurgeAllowed(t *testing.T) {
 	if err := purgeAllowed(xdgData); err == nil {
 		t.Error("custom XDG_DATA_HOME allowed")
 	}
-	for _, d := range []string{mk(filepath.Join(xdgData, "indirgen"), "config.json", "token"),
+	for _, d := range []string{mk(filepath.Join(xdgData, "kaktusdev", "indirgen"), "config.json", "token"),
 		mk(filepath.Join(home, "veri"), "jobs.json")} {
 		if err := purgeAllowed(d); err != nil {
 			t.Errorf("%s: %v", d, err)

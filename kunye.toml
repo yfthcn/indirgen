@@ -28,7 +28,7 @@ command = "indirgen serve"
 # state folder. Downloads (default ~/Downloads/İndirgen) are the user's and
 # are never removed.
 bin = "~/.local/bin/indirgen"
-data = "~/.local/share/indirgen/"
+data = "~/.local/share/kaktusdev/indirgen/"
 extra = [
   "~/.config/systemd/user/indirgen.service",
   "~/.local/share/applications/indirgen.desktop",

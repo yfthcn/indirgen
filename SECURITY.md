@@ -17,4 +17,4 @@ Include the version (`indirgen version`), how it is installed (native or Docker)
 
 ## Your data
 
-Settings, the access token, the Telegram bot key, cookies and the download history live in the data folder (`~/.local/share/indirgen` or Docker's `./data`), never in this repository. A backup ZIP contains all of them: keep it private.
+Settings, the access token, the Telegram bot key, cookies and the download history live in the data folder (`~/.local/share/kaktusdev/indirgen` or Docker's `./data`), never in this repository. A backup ZIP contains all of them: keep it private.

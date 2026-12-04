@@ -22,7 +22,7 @@ import (
 // over the system):
 //
 //	~/.local/bin/indirgen                                   the program
-//	~/.local/share/indirgen/                                settings, engines, queue, cookies
+//	~/.local/share/kaktusdev/indirgen/                      settings, engines, queue, cookies
 //	~/.config/systemd/user/indirgen.service                 starts it with the session (or at boot, with linger)
 //	~/.local/share/applications/indirgen.desktop            menu entry, opens the web UI
 //	~/.local/share/icons/hicolor/scalable/apps/indirgen.svg its icon
@@ -386,6 +386,9 @@ func runUninstall(cfg *Config, purge, yes bool) error {
 			return fmt.Errorf("veri klasörü silinemedi: %w", err)
 		}
 		o.ok("veri klasörü silindi   %s", cfg.dataDir)
+		if cfg.dataDir == vendorDataDir() {
+			_ = os.Remove(filepath.Dir(cfg.dataDir)) // the shared kaktusdev folder, only when empty
+		}
 		if kept != "" {
 			o.warn("arşiv veri klasörünün içinde, korundu: %s", kept)
 		}

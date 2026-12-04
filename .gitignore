@@ -4,7 +4,7 @@
 *.tmp
 
 # Personal data must never be committed. İndirgen keeps it outside the
-# repository (~/.local/share/indirgen, or ./data with Docker); these lines are
+# repository (~/.local/share/kaktusdev/indirgen, or ./data with Docker); these lines are
 # the safety net for copies that end up here by accident.
 /data/
 /downloads/

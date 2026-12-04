@@ -148,11 +148,13 @@ The engines update on their own, every 6 hours. Each one is checksum-verified an
 | What | Native install | Docker |
 |---|---|---|
 | Program | `~/.local/bin/indirgen` | the image |
-| Settings, engines, queue, cookies | `~/.local/share/indirgen/` | `./data` |
+| Settings, engines, queue, cookies | `~/.local/share/kaktusdev/indirgen/` | `./data` |
 | Service | `~/.config/systemd/user/indirgen.service` | `compose.yaml` |
 | Menu entry | `~/.local/share/applications/indirgen.desktop` | – |
 | Downloads | `~/Downloads/İndirgen` (Settings → Archive folder) | `./downloads` |
 | Logs | `journalctl --user -u indirgen -f` | `docker compose logs -f` |
+
+`$XDG_DATA_HOME` replaces `~/.local/share` when set. Before 1.1.0 the data folder was `~/.local/share/indirgen/`; the first start of 1.1.0 moves it into place by itself, after writing a ZIP of everything except the engines and temporary download folders (`engines/`, `parts/`, `temp/`) to `~/.local/share/kaktusdev/indirgen-yedek-<date>.zip` (delete it once all is well).
 
 **Backup**: Settings → Backup downloads one ZIP with the settings, subscriptions, cookies, the Telegram pairing and the "already downloaded" records. Restoring it keeps the address and archive folder of the installation it goes into, so a laptop backup moves into Docker as is. After reinstalling a computer: install with the one-liner, then restore the ZIP.
 

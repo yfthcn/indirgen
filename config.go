@@ -164,11 +164,18 @@ func defaultDataDir() string {
 	if v := os.Getenv("INDIRGEN_DATA"); v != "" {
 		return v
 	}
-	home, _ := os.UserHomeDir()
+	return vendorDataDir()
+}
+
+// vendorDataDir is the standard data folder: <XDG data>/kaktusdev/indirgen.
+func vendorDataDir() string { return filepath.Join(xdgDataHome(), "kaktusdev", "indirgen") }
+
+func xdgDataHome() string {
 	if v := os.Getenv("XDG_DATA_HOME"); v != "" {
-		return filepath.Join(v, "indirgen")
+		return v
 	}
-	return filepath.Join(home, ".local", "share", "indirgen")
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "share")
 }
 
 func defaultLibrary() string {

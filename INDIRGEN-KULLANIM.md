@@ -159,11 +159,13 @@ indirgen uninstall -purge -yes   # onay sormadan
 | Ne | Yerel kurulum | Docker |
 |---|---|---|
 | Program | `~/.local/bin/indirgen` | imaj |
-| Ayarlar, motorlar, kuyruk, çerezler | `~/.local/share/indirgen/` | `./data` |
+| Ayarlar, motorlar, kuyruk, çerezler | `~/.local/share/kaktusdev/indirgen/` | `./data` |
 | Servis | `~/.config/systemd/user/indirgen.service` | `compose.yaml` |
 | Menü girişi | `~/.local/share/applications/indirgen.desktop` | – |
 | İndirilenler | `~/Downloads/İndirgen` (Ayarlar → Arşiv klasörü) | `./downloads` |
 | Kayıtlar | `journalctl --user -u indirgen -f` | `docker compose logs -f` |
+
+`$XDG_DATA_HOME` tanımlıysa `~/.local/share` yerine o kullanılır. 1.1.0'dan önce veri klasörü `~/.local/share/indirgen/` idi; 1.1.0 ilk açılışta onu kendiliğinden yeni yerine taşır. Taşımadan önce motorlar ve geçici indirme klasörleri (`engines/`, `parts/`, `temp/`) dışındaki her şeyin yedeğini `~/.local/share/kaktusdev/indirgen-yedek-<tarih>.zip` olarak yazar (her şey yerindeyse silebilirsin). Taşıma olmazsa İndirgen açılmaz, nedenini yazar; eski klasör olduğu gibi kalır.
 
 Veri klasörünün içeriği: `config.json` (ayarlar ve token), `jobs.json` (kuyruk/geçmiş), `subscriptions.json`, `telegram.json`, `sessions.json` (oturumlar, yalnızca SHA-256 özetleri), `api-cache.json` (GitHub ETag önbelleği), `cookies/` (site başına, 0600), `archive/` (`yt-dlp.txt`, `gallery-dl.sqlite3`: "indirildi/görüldü" kayıtları), `engines/`, `parts/`, `temp/`.
 
