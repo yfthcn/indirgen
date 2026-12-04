@@ -23,7 +23,7 @@ import (
 )
 
 // version is the release number; build.sh overrides it from the git tag.
-var version = "1.0.1"
+var version = "1.1.0"
 
 func usage() {
 	fmt.Fprint(os.Stderr, `İndirgen — yapıştır, indir.

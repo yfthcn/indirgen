@@ -6,7 +6,7 @@
 name = "indirgen"
 vendor = "kaktusdev"
 display-name = "İndirgen"
-version = "1.0.1"
+version = "1.1.0"
 description = "Self-hosted media downloader: yt-dlp and gallery-dl behind one web interface, always on the latest stable engines."
 description-tr = "yt-dlp ve gallery-dl'i tek web arayüzünde toplayan, motorlarını hep en son kararlı sürümde tutan, kendi bilgisayarında çalışan medya indirici."
 kind = "web"

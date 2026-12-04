@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 · 2026-12-04
+
+- **Data folder moved** to `~/.local/share/kaktusdev/indirgen` (`$XDG_DATA_HOME/kaktusdev/indirgen` when set), the shared folder of the author's apps. The first start moves the old `~/.local/share/indirgen` there by itself, after writing a ZIP of everything except the engines and temporary download folders to `~/.local/share/kaktusdev/indirgen-yedek-<date>.zip`; a service installed by 1.0 follows it. If the move fails, İndirgen does not start, says why and leaves the old folder whole. `INDIRGEN_DATA`, `-data` and Docker's `/data` are unchanged.
+- **`indirgen pair`**: prints a one-time pairing code and the pairing links from the running İndirgen, valid for 5 minutes. It is the first sign-in for Docker, where the browser on the host does not count as this computer; add `-listen` when İndirgen listens on one address only (e.g. a VPN address).
+- **Settings only from this computer or a paired device**: settings and other admin actions are open to this computer and to devices paired by QR or pairing code. Devices signed in with the token can still add downloads and see the queue and files, but no longer change settings. A connection that starts and ends on the same address of this machine counts as this computer; requests through a proxy never do.
+- **Browser extension**: Firefox 140 or newer.
+- **Fixes**: the Telegram bot no longer restarts in a loop on a message without a caption; file serving, the archive folder checks and proxy detection are stricter; network access listens on IPv4 only; an engine release that cannot be verified is refused.
+- **Launchers**: `indirgen install` registers İndirgen in `~/.local/share/kunye/indirgen.toml`, so launchers such as Buyruk list it as installed; `uninstall` removes it. The repository has `indirgen.sh` to start, stop, restart, open or watch the installed service.
+- **Building from source** needs Go 1.27 or newer.
+
 ## 1.0.1 · 2026-10-30
 
 - **Subscribing asks how**: the Subscribe button opens a small dialog with the check interval, how many of the newest items each check looks at, and "Don't download what is there now, only what comes next". With that ticked, the first check downloads nothing and marks the newest items as seen; later checks download only what is new. The subscription says "Existing items marked; only new ones will be downloaded from now on." and does not count them as new.
