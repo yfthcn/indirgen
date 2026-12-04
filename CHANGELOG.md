@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- **Browser extension 1.0.1**: the version that carries the Firefox changes of 1.1.0 (data-collection declaration, Firefox 140 or newer), so the stores accept it as a new upload.
-
 ## 1.1.0 · 2026-12-04
 
 - **Data folder moved** to `~/.local/share/kaktusdev/indirgen` (`$XDG_DATA_HOME/kaktusdev/indirgen` when set), the shared folder of the author's apps. The first `indirgen serve` (the service) or `indirgen install` moves the old `~/.local/share/indirgen` there by itself, after writing a ZIP of everything except the engines and temporary download folders to `~/.local/share/kaktusdev/indirgen-yedek-<date>.zip`; the installed engines keep working and a service installed by 1.0 is rewritten to the new folder. `install` stops the running service for the move; while another İndirgen still runs on the old folder nothing is moved and it says to stop that one first. Other commands (`token`, `engines`, `update`, `status`, `uninstall`) use the data where it is. If the move fails, İndirgen does not start, says why, leaves the old folder whole and removes the ZIP. `uninstall -purge` deletes the ZIP too; without `-purge` it shows where it stays. `INDIRGEN_DATA`, a custom `-data` and Docker's `/data` are unchanged.
