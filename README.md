@@ -68,6 +68,7 @@ It prints a short code and the pairing link, valid for 5 minutes and for one use
 - Settings that differ per machine go into `.env` (user id, bind address, port, folders, time zone).
 - Larger changes, such as publishing only on a VPN address, go into `compose.override.yaml`. Compose merges it automatically and git ignores it. See `compose.override.example.yaml`.
 - Docker's published ports bypass `ufw`: widen `INDIRGEN_BIND` deliberately.
+- With `network_mode: host` and İndirgen listening on one LAN/VPN address (the alternative block in `compose.override.example.yaml`), give the commands that address: `indirgen pair -listen <addr>` and `indirgen health -listen <addr>`. A request from the server itself to that address counts as "this computer".
 - Inside the container İndirgen does not know the server's name: open it by IP address, or list the names you use in `INDIRGEN_ALLOWED_HOSTS`.
 - On arm64 (Raspberry Pi) the image has no gallery-dl, because gallery-dl publishes a standalone binary only for amd64. Videos work; galleries and Instagram need amd64 or a native install with `pipx install gallery-dl`.
 - To build the image yourself from a clone, uncomment `build: .` in your `compose.override.yaml`.

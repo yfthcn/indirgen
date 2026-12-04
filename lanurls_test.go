@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -128,4 +129,29 @@ func TestLANListenIsIPv4Only(t *testing.T) {
 		t.Fatal("IPv4 not reachable:", err)
 	}
 	c.Close()
+}
+
+// İndirgen bound to a VPN address only (Docker host network, listen
+// 10.0.0.1:8899): "indirgen pair" on the same machine connects from
+// 10.0.0.1 to 10.0.0.1. Same address on both ends means this machine.
+func TestIsLocalSameHostAddress(t *testing.T) {
+	req := func(remote, h string) *http.Request {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = remote
+		r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey,
+			&net.TCPAddr{IP: net.ParseIP("10.0.0.1"), Port: 8899}))
+		if h != "" {
+			r.Header.Set(h, "1.2.3.4")
+		}
+		return r
+	}
+	if !isLocal(req("10.0.0.1:5555", "")) {
+		t.Fatal("same-host request on the VPN address not local")
+	}
+	if isLocal(req("10.0.0.2:5555", "")) {
+		t.Fatal("another VPN peer taken as local")
+	}
+	if isLocal(req("10.0.0.1:5555", "X-Forwarded-For")) {
+		t.Fatal("proxied same-host request taken as local")
+	}
 }

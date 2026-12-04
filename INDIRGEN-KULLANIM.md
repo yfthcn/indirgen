@@ -51,6 +51,7 @@ docker compose exec indirgen indirgen token
 - `.env`: `PUID`, `PGID`, `INDIRGEN_BIND` (varsayılan `127.0.0.1`), `INDIRGEN_PORT`, klasörler, `TZ`, `INDIRGEN_ALLOWED_HOSTS`, `INDIRGEN_TAG`.
 - Makineye özel büyük değişiklikler (ör. yalnızca VPN adresinde yayınlama, kaynak sınırları) `compose.override.yaml` içine yazılır. Git bu dosyayı yok sayar. Örnek: `compose.override.example.yaml`.
 - **Docker'ın yayınladığı portlar ufw'yi atlar.** `INDIRGEN_BIND` değerini bilerek genişlet.
+- `network_mode: host` ile İndirgen tek bir LAN/VPN adresinde dinliyorsa (`compose.override.example.yaml` içindeki alternatif blok), komutlara o adresi ver: `indirgen pair -listen <adres>` ve `indirgen health -listen <adres>`. Sunucunun kendisinden o adrese gelen istek "bu bilgisayar" sayılır.
 - Konteyner sunucunun adını bilmez: IP ile aç ya da kullandığın adları `INDIRGEN_ALLOWED_HOSTS` içine yaz.
 - arm64 imajında gallery-dl yok (gallery-dl'in hazır binary'si yalnızca amd64 için var). Videolar çalışır; galeriler ve Instagram için amd64 gerekir.
 

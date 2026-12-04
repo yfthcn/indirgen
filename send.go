@@ -381,5 +381,18 @@ func isLocal(r *http.Request) bool {
 		return false
 	}
 	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	if ip == nil {
+		return false
+	}
+	if ip.IsLoopback() {
+		return true
+	}
+	// Listening on one LAN/VPN address only (Docker host network), this
+	// machine reaches us from that same address, not from loopback.
+	la, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+	if !ok {
+		return false
+	}
+	lhost, _, err := net.SplitHostPort(la.String())
+	return err == nil && ip.Equal(net.ParseIP(lhost))
 }

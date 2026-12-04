@@ -19,7 +19,8 @@ type pairResult struct {
 
 // requestPair asks the İndirgen running on addr for a pairing code. It runs
 // on the same machine (in Docker: inside the container), so the request
-// comes from loopback, which the server treats as this computer.
+// comes from loopback or from the address it listens on, which the server
+// treats as this computer.
 func requestPair(addr string) (pairResult, error) {
 	var res pairResult
 	base, err := localBase(addr)

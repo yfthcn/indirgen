@@ -77,3 +77,44 @@ func TestPairCommandServerRefuses(t *testing.T) {
 		t.Fatalf("refusal: %v", err)
 	}
 }
+
+// Listening on one non-loopback address only (a VPN address with Docker host
+// network): pair and health on the same machine connect to that address and
+// come from it. This needs a real non-loopback address on the test machine;
+// a faked LocalAddr would not show that net/http and the kernel really give
+// the same address on both ends.
+func TestPairCommandOnHostAddress(t *testing.T) {
+	var ip string
+	addrs, _ := net.InterfaceAddrs()
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && !n.IP.IsLoopback() && !n.IP.IsLinkLocalUnicast() {
+			ip = n.IP.String()
+			break
+		}
+	}
+	if ip == "" {
+		t.Skip("no non-loopback IPv4 address on this machine")
+	}
+	ln, err := net.Listen("tcp", net.JoinHostPort(ip, "0"))
+	if err != nil {
+		t.Skip("cannot listen on", ip, err)
+	}
+	addr := ln.Addr().String()
+	_, h := testServer(t, "auto", addr)
+	ts := httptest.NewUnstartedServer(h)
+	ts.Listener.Close()
+	ts.Listener = ln
+	ts.Start()
+	defer ts.Close()
+
+	res, err := requestPair(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Short) != 9 || len(res.Links) != 1 || !strings.HasPrefix(res.Links[0].URL, "http://"+addr+"/pair/") {
+		t.Fatalf("pair result: %+v", res)
+	}
+	if healthCheck(addr, nil) != 0 {
+		t.Fatal("health on the host address failed")
+	}
+}
