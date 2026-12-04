@@ -1,4 +1,4 @@
-# kunye.toml — application manifest, Künye 1.0 (yfthcn/kunye).
+# kunye.toml — application manifest, Künye 1.3 (yfthcn/kunye).
 # The version is also `var version` in main.go (build.sh overrides it from the
 # git tag); keep both equal.
 
@@ -35,3 +35,11 @@ extra = [
   "~/.local/share/icons/hicolor/scalable/apps/indirgen.svg",
 ]
 uninstall = "indirgen uninstall -purge"
+
+[x-buyruk]
+# Started and stopped as the systemd user service in [install] extra; the
+# running process is "indirgen" (from [run]).
+group = "Medya"
+url = "http://127.0.0.1:8899"
+health = "http://127.0.0.1:8899/api/session"
+tags = ["indir", "video", "youtube", "yt-dlp", "gallery-dl", "medya"]
