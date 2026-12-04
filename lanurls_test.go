@@ -2,7 +2,10 @@ package main
 
 import (
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -78,4 +81,51 @@ func TestParseDefaultRoute(t *testing.T) {
 	if got := parseDefaultRoute(strings.NewReader("Iface\tDestination\n")); got != "" {
 		t.Fatalf("no default route: %q", got)
 	}
+}
+
+// A reverse proxy on this computer connects from 127.0.0.1: any proxy header
+// means the real client is somewhere else and needs the token.
+func TestIsLocalSeesProxies(t *testing.T) {
+	req := func(h, v string) *http.Request {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = "127.0.0.1:5555"
+		if h != "" {
+			r.Header.Set(h, v)
+		}
+		return r
+	}
+	if !isLocal(req("", "")) {
+		t.Fatal("plain loopback request not local")
+	}
+	for _, h := range []string{"X-Forwarded-For", "Forwarded", "Cf-Connecting-Ip", "X-Real-Ip", "X-Forwarded-Host", "X-Forwarded-Proto", "Via"} {
+		if isLocal(req(h, "1.2.3.4")) {
+			t.Errorf("%s: proxied request taken as local", h)
+		}
+	}
+}
+
+// Go listens on [::] for "0.0.0.0" (dual-stack): network access must stay on
+// IPv4, the addresses the UI shows, and not open a global IPv6 address.
+func TestLANListenIsIPv4Only(t *testing.T) {
+	if l6, err := net.Listen("tcp6", "[::1]:0"); err != nil {
+		t.Skip("no IPv6 loopback")
+	} else {
+		l6.Close()
+	}
+	addr := "0.0.0.0:0"
+	ln, err := net.Listen(listenNetwork(addr), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+	if c, err := net.Dial("tcp6", net.JoinHostPort("::1", strconv.Itoa(port))); err == nil {
+		c.Close()
+		t.Fatal("LAN mode also listens on IPv6")
+	}
+	c, err := net.Dial("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		t.Fatal("IPv4 not reachable:", err)
+	}
+	c.Close()
 }

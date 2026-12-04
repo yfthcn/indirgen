@@ -113,7 +113,7 @@ Then open `http://127.0.0.1:8899` and enter the token. Set `TZ` in `.env` (for e
 
 ```sh
 git clone https://github.com/yfthcn/indirgen && cd indirgen
-go build -o indirgen .       # Go 1.26 or newer
+go build -o indirgen .       # Go 1.27 or newer
 ./indirgen install           # or just ./indirgen to run it in the terminal
 ```
 
@@ -150,12 +150,13 @@ The engines update on their own, every 6 hours. Each one is checksum-verified an
 ## Access and security
 
 - **This computer only** by default (`127.0.0.1`), no password.
-- **Network access** (Settings → Phone and extension) opens it to the LAN/VPN for the phone. Other devices then need the **access token**: `indirgen token` prints it; the browser remembers a login for 90 days. Requests from this computer itself never need it.
+- **Network access** (Settings → Phone and extension) opens it to the LAN/VPN for the phone. Other devices then need the **access token**: `indirgen token` prints it; the browser remembers a login for 90 days. Requests from this computer itself never need it. The token alone (Shortcut, extension) adds links and fetches the queue and files; settings, the archive folder, backups, Telegram, cookies, network access, phone pairing and connected devices are managed only from this computer or a device paired by QR / pairing code. A browser signed in with the token adds and downloads, but cannot change settings.
 - İndirgen only answers to IP addresses, `localhost` and this computer's own name (`name`, `name.local`, `name.lan`). This blocks DNS-rebinding attacks from web pages. If you open it through another name (a reverse proxy, VPN DNS, or any name with Docker), add it to `allowed_hosts` in `config.json` or to `INDIRGEN_ALLOWED_HOSTS`.
 - Run **one** İndirgen per Telegram bot: a bot can be read by one program at a time.
 - Your data never belongs in this repository. Settings, tokens, cookies and history live in the data folder, outside it, and `.gitignore` blocks the usual copies.
 
 Do not expose İndirgen to the internet directly. Use a VPN (WireGuard, Tailscale) or a reverse proxy with its own authentication.
+A reverse proxy on the same computer must send `X-Forwarded-For`: without a proxy header İndirgen takes its requests for this computer's own, which never need the token.
 
 ## Using it
 

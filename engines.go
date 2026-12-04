@@ -31,9 +31,10 @@ import (
 // Every engine (yt-dlp, gallery-dl, ffmpeg, deno) is pulled from its official
 // GitHub release as a standalone binary. "Latest stable" means GitHub's
 // /releases/latest endpoint, which never returns drafts or prereleases.
-// New versions are installed side by side, verified (SHA-256 when the
-// project publishes sums), smoke-tested with --version and only then
-// switched to. A failing update never replaces a working engine.
+// New versions are installed side by side, verified against the SHA-256
+// sums the release publishes (none: not installed), smoke-tested with
+// --version and only then switched to. A failing update never replaces a
+// working engine.
 // ---------------------------------------------------------------------------
 
 const (
@@ -491,12 +492,17 @@ func (m *EngineManager) Env() []string {
 	return append(out, "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
 }
 
-// Loop keeps engines up to date in the background.
+// Loop keeps engines up to date in the background. With auto-update off it
+// only installs missing engines and never replaces an installed one.
 func (m *EngineManager) Loop(ctx context.Context) {
-	m.UpdateAll(ctx, false)
 	if !m.cfg.AutoUpdate {
+		if m.running.TryLock() {
+			defer m.running.Unlock()
+			m.updateAllLocked(ctx, false, true)
+		}
 		return
 	}
+	m.UpdateAll(ctx, false)
 	t := time.NewTicker(time.Duration(m.cfg.UpdateIntervalHours) * time.Hour)
 	defer t.Stop()
 	for {
@@ -515,7 +521,7 @@ func (m *EngineManager) UpdateAll(ctx context.Context, force bool) {
 		return // a check is running: it covers this one
 	}
 	defer m.running.Unlock()
-	m.updateAllLocked(ctx, force)
+	m.updateAllLocked(ctx, force, false)
 }
 
 // UpdateAllWait waits for a running check to end, then checks: a channel
@@ -523,15 +529,21 @@ func (m *EngineManager) UpdateAll(ctx context.Context, force bool) {
 func (m *EngineManager) UpdateAllWait(ctx context.Context) {
 	m.running.Lock()
 	defer m.running.Unlock()
-	m.updateAllLocked(ctx, false)
+	m.updateAllLocked(ctx, false, false)
 }
 
-func (m *EngineManager) updateAllLocked(ctx context.Context, force bool) {
+func (m *EngineManager) updateAllLocked(ctx context.Context, force, missingOnly bool) {
 	for _, sp := range engineSpecs {
 		if ctx.Err() != nil {
 			return
 		}
 		if sp.Name == "ffmpeg" && m.cfg.FFmpeg == "system" {
+			continue
+		}
+		m.mu.Lock()
+		managed := m.states[sp.Name].Source == "managed"
+		m.mu.Unlock()
+		if missingOnly && managed {
 			continue
 		}
 		if err := m.update(ctx, sp, force); err != nil {
@@ -607,7 +619,7 @@ func (m *EngineManager) update(ctx context.Context, sp EngineSpec, force bool) (
 		return err
 	}
 	slog.Info("motor indiriliyor", "motor", sp.Name, "sürüm", shortVersion(p.Version))
-	dir, sum, verified, err := m.install(ctx, sp, p, expected)
+	dir, sum, err := m.install(ctx, sp, p, expected)
 	if err != nil {
 		return err
 	}
@@ -619,26 +631,26 @@ func (m *EngineManager) update(ctx context.Context, sp EngineSpec, force bool) (
 		}
 		old := s.Previous
 		s.Source, s.Version, s.Key, s.Dir, s.Path = "managed", p.Version, p.Key, dir, bin
-		s.SHA256, s.Verified, s.Updated, s.Available = sum, verified, time.Now(), true
+		s.SHA256, s.Verified, s.Updated, s.Available = sum, true, time.Now(), true
 		s.Previous, s.Held = prev, false
 		if old != "" && old != prev && old != dir {
 			_ = os.RemoveAll(old)
 		}
 	})
 	m.pruneEngineDir(sp.Name)
-	slog.Info("motor hazır", "motor", sp.Name, "sürüm", shortVersion(p.Version), "sha256", map[bool]string{true: "doğrulandı", false: "yok"}[verified])
+	slog.Info("motor hazır", "motor", sp.Name, "sürüm", shortVersion(p.Version))
 	return nil
 }
 
-// expectedSum is the SHA-256 the release publishes for the picked asset
-// ("" when it publishes none).
+// expectedSum is the SHA-256 the release publishes for the picked asset;
+// a release without sums is an error, like for the self-update.
 func (m *EngineManager) expectedSum(ctx context.Context, sp EngineSpec, rel *ghRelease, p pick) (string, error) {
-	if sp.Checksum == nil {
-		return "", nil
+	sumName := ""
+	if sp.Checksum != nil {
+		sumName = sp.Checksum(rel, p)
 	}
-	sumName := sp.Checksum(rel, p)
 	if sumName == "" {
-		return "", nil
+		return "", fmt.Errorf("release %s checksum yayınlamıyor, doğrulanamayan sürüm kurulmaz", rel.Tag)
 	}
 	a, _ := rel.asset(sumName)
 	expected, err := m.fetchChecksum(ctx, a, p.Asset.Name)
@@ -650,12 +662,12 @@ func (m *EngineManager) expectedSum(ctx context.Context, sp EngineSpec, rel *ghR
 
 // install downloads, verifies and unpacks the asset into a new folder and
 // smoke-tests the binary there. On failure the folder is removed.
-func (m *EngineManager) install(ctx context.Context, sp EngineSpec, p pick, expected string) (dir, sum string, verified bool, err error) {
+func (m *EngineManager) install(ctx context.Context, sp EngineSpec, p pick, expected string) (dir, sum string, err error) {
 	// A new folder for every install: a forced reinstall of the same release
 	// must never touch the working copy or the one kept for rollback.
 	dir = filepath.Join(m.root, sp.Name, safeName(p.Version+"-"+shortHash(p.Key)+"-"+strconv.FormatInt(time.Now().UnixNano(), 36)))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", "", false, err
+		return "", "", err
 	}
 	defer func() {
 		if err != nil {
@@ -665,20 +677,17 @@ func (m *EngineManager) install(ctx context.Context, sp EngineSpec, p pick, expe
 
 	dl := filepath.Join(dir, ".download")
 	if sum, err = m.download(ctx, p.Asset, dl); err != nil {
-		return "", "", false, err
+		return "", "", err
 	}
-	if expected != "" {
-		if !strings.EqualFold(expected, sum) {
-			return "", "", false, fmt.Errorf("SHA-256 uyuşmadı (beklenen %s, gelen %s)", expected, sum)
-		}
-		verified = true
+	if !strings.EqualFold(expected, sum) {
+		return "", "", fmt.Errorf("SHA-256 uyuşmadı (beklenen %s, gelen %s)", expected, sum)
 	}
 
 	switch p.Kind {
 	case assetRaw:
 		err = os.Rename(dl, filepath.Join(dir, sp.Binary))
 		if err != nil {
-			return "", "", false, err
+			return "", "", err
 		}
 	case assetZip:
 		err = extractZip(dl, dir, p.Members)
@@ -686,12 +695,12 @@ func (m *EngineManager) install(ctx context.Context, sp EngineSpec, p pick, expe
 		err = extractTarXZ(ctx, dl, dir, p.Members)
 	}
 	if err != nil {
-		return "", "", false, fmt.Errorf("arşiv açılamadı: %w", err)
+		return "", "", fmt.Errorf("arşiv açılamadı: %w", err)
 	}
 	_ = os.Remove(dl)
 	bin := filepath.Join(dir, sp.Binary)
 	if err = os.Chmod(bin, 0o755); err != nil {
-		return "", "", false, err
+		return "", "", err
 	}
 	for _, mem := range p.Members {
 		_ = os.Chmod(filepath.Join(dir, mem), 0o755)
@@ -699,9 +708,9 @@ func (m *EngineManager) install(ctx context.Context, sp EngineSpec, p pick, expe
 
 	// Smoke test before switching.
 	if out, serr := smokeTest(ctx, bin, sp.VersionArgs); serr != nil {
-		return "", "", false, fmt.Errorf("smoke test başarısız: %v: %s", serr, firstLine(out))
+		return "", "", fmt.Errorf("smoke test başarısız: %v: %s", serr, firstLine(out))
 	}
-	return dir, sum, verified, nil
+	return dir, sum, nil
 }
 
 // pruneEngineDir removes install dirs that are neither current nor previous.
@@ -762,7 +771,7 @@ func (m *EngineManager) Unhold(ctx context.Context, name string) error {
 		return errors.New("bilinmeyen motor")
 	}
 	m.setState(name, func(s *EngineState) { s.Held = false })
-	m.UpdateAll(ctx, false)
+	m.UpdateAllWait(ctx) // a running check may have skipped the held engine
 	return nil
 }
 

@@ -204,9 +204,9 @@ func (u *Updater) Check(ctx context.Context) UpdateState {
 
 	st := UpdateState{Checked: time.Now()}
 	rel, err := u.release(ctx)
-	var rl *RateLimitError
+	rl, limited := errors.AsType[*RateLimitError](err)
 	switch {
-	case errors.As(err, &rl): // not checked: the last result stands
+	case limited: // not checked: the last result stands
 		st = u.State()
 		st.Checking, st.RateLimitUntil = false, rl.Until
 	case errors.Is(err, errNoRelease):
@@ -243,8 +243,7 @@ func (u *Updater) release(ctx context.Context) (*appRelease, error) {
 		hdr.Set("Authorization", "Bearer "+tok)
 	}
 	b, err := u.gh.get(ctx, "GitHub", u.api+"/repos/"+u.repo+"/releases/latest", hdr)
-	var se *APIStatusError
-	if errors.As(err, &se) && se.Code == http.StatusNotFound {
+	if se, ok := errors.AsType[*APIStatusError](err); ok && se.Code == http.StatusNotFound {
 		return nil, errNoRelease // no release, or the repo is not public yet
 	}
 	if err != nil {

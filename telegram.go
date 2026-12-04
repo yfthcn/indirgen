@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -66,7 +67,9 @@ type Telegram struct {
 	lastErr   string
 	pairCode  string
 	pairUntil time.Time
+	pairFails map[int64]int // wrong codes per chat for the current code
 	offset    int64
+	offsetBot string // bot id (token before ':') the offset belongs to
 }
 
 func NewTelegram(cfg *Config, q *Queue, lib *Library, api string) *Telegram {
@@ -290,6 +293,12 @@ func (t *Telegram) poll(ctx context.Context, token string) {
 		backoff = 5 * time.Second
 		break
 	}
+	// Update ids are per bot: a new token starts from the beginning.
+	t.mu.Lock()
+	if id, _, _ := strings.Cut(token, ":"); id != t.offsetBot {
+		t.offset, t.offsetBot = 0, id
+	}
+	t.mu.Unlock()
 	for ctx.Err() == nil {
 		t.mu.Lock()
 		offset := t.offset
@@ -312,15 +321,14 @@ func (t *Telegram) poll(ctx context.Context, token string) {
 		t.setConn(true, "", nil)
 		backoff = 5 * time.Second
 		for _, u := range ups {
-			if u.Message != nil {
-				t.handle(ctx, token, u.Message)
-			}
+			// Advance first: an update that crashes handle is never delivered again.
 			t.mu.Lock()
 			t.offset = u.ID + 1
 			t.mu.Unlock()
-		}
-		if len(ups) > 0 {
 			t.saveOffset()
+			if u.Message != nil {
+				t.handle(ctx, token, u.Message)
+			}
 		}
 	}
 }
@@ -333,15 +341,18 @@ func (t *Telegram) loadOffset() {
 	if err != nil {
 		return
 	}
-	var v struct{ Offset int64 }
+	var v struct {
+		Offset int64
+		Bot    string
+	}
 	if json.Unmarshal(raw, &v) == nil {
-		t.offset = v.Offset
+		t.offset, t.offsetBot = v.Offset, v.Bot
 	}
 }
 
 func (t *Telegram) saveOffset() {
 	t.mu.Lock()
-	raw, _ := json.Marshal(map[string]int64{"offset": t.offset})
+	raw, _ := json.Marshal(map[string]any{"offset": t.offset, "bot": t.offsetBot})
 	t.mu.Unlock()
 	_ = writeFileAtomic(t.offsetFile(), raw, 0o600)
 }
@@ -355,6 +366,7 @@ func (t *Telegram) NewPairCode() {
 	t.mu.Lock()
 	t.pairCode = strconv.FormatInt(n.Int64()+100000, 10)
 	t.pairUntil = time.Now().Add(10 * time.Minute)
+	t.pairFails = map[int64]int{}
 	t.mu.Unlock()
 }
 
@@ -393,7 +405,10 @@ func (t *Telegram) handle(ctx context.Context, token string, m *tgMessage) {
 		return
 	}
 
-	switch cmd := strings.Fields(text + " ")[0]; {
+	if text == "" { // photo, sticker, voice… without caption: nothing to read
+		return
+	}
+	switch cmd := strings.Fields(text)[0]; {
 	case cmd == "/start" || cmd == "/yardim" || cmd == "/help":
 		_ = t.send(ctx, token, m.Chat.ID, m.ID, tgHelp)
 		return
@@ -404,14 +419,20 @@ func (t *Telegram) handle(ctx context.Context, token string, m *tgMessage) {
 	t.queueLinks(ctx, token, m, text)
 }
 
+// tgPairTries: wrong codes a chat may send per pairing code (six digits).
+const tgPairTries = 5
+
 // pair links an unknown chat that sends the valid pairing code.
 func (t *Telegram) pair(ctx context.Context, token string, m *tgMessage, text string) {
 	// Strangers get no answer at all, only a valid pairing code counts.
 	code, ok := strings.CutPrefix(text, "/start ")
 	t.mu.Lock()
-	valid := ok && t.pairCode != "" && strings.TrimSpace(code) == t.pairCode && time.Now().Before(t.pairUntil)
+	valid := ok && t.pairCode != "" && time.Now().Before(t.pairUntil) && t.pairFails[m.Chat.ID] < tgPairTries &&
+		subtle.ConstantTimeCompare([]byte(strings.TrimSpace(code)), []byte(t.pairCode)) == 1
 	if valid {
 		t.pairCode = ""
+	} else if ok && t.pairCode != "" {
+		t.pairFails[m.Chat.ID]++
 	}
 	t.mu.Unlock()
 	if !valid {

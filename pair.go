@@ -29,7 +29,7 @@ import (
 // 1/I, shown "ABCD-EFGH") for a home-screen app, which has its own cookies
 // and no link to open: typed on the login screen, it is the same pairing
 // and uses it up just the same. Only this computer or a browser that is already
-// signed in can make one. Like the token, codes are never logged (the
+// paired can make one (not one signed in with the token). Like the token, codes are never logged (the
 // request log only writes /api/ paths). Wrong codes count against the
 // client's address: 5 a minute, then it waits.
 // ---------------------------------------------------------------------------
@@ -129,8 +129,8 @@ type pairLink struct {
 // handlePairCode (POST /api/pair) makes a code and a link with its QR code
 // for every address the phone may reach this computer on.
 func (s *Server) handlePairCode(w http.ResponseWriter, r *http.Request) {
-	if !s.browserOrLocal(r) {
-		writeErr(w, 403, "telefonu bu bilgisayardan ya da oturum açmış bir tarayıcıdan bağla")
+	if !s.pairedOrLocal(r) {
+		writeErr(w, 403, "telefonu bu bilgisayardan ya da QR / eşleştirme koduyla eşleştirilmiş bir cihazdan bağla")
 		return
 	}
 	ci := s.connectInfo()

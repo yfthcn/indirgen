@@ -178,7 +178,7 @@ func hasSystemdUser() bool {
 func systemctl(args ...string) error {
 	b, err := exec.Command("systemctl", append([]string{"--user"}, args...)...).CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("systemctl --user %s: %s", strings.Join(args, " "), cmpOr(strings.TrimSpace(string(b)), err.Error()))
+		return fmt.Errorf("systemctl --user %s: %s", strings.Join(args, " "), cmp.Or(strings.TrimSpace(string(b)), err.Error()))
 	}
 	return nil
 }
@@ -515,7 +515,7 @@ func runStatus(cfg *Config) int {
 	}
 	up := healthCheck(cfg.Listen, nil) == 0
 	o.row("Arayüz", localURL(cfg.Listen)+map[bool]string{true: o.p.ok + "  yanıt veriyor" + o.p.reset, false: o.p.warn + "  yanıt yok" + o.p.reset}[up])
-	o.row("Program", cmpOr(func() string { p, _ := runningExe(); return p }(), "?"))
+	o.row("Program", cmp.Or(func() string { p, _ := runningExe(); return p }(), "?"))
 	o.row("Veri", cfg.dataDir)
 	o.row("Arşiv", cfg.Library)
 	if exists(ip.Unit) {

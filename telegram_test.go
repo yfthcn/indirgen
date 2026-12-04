@@ -268,3 +268,85 @@ func TestAddWaitReturnsFile(t *testing.T) {
 		t.Fatalf("%d %q %v", rec.Code, rec.Body, rec.Header())
 	}
 }
+
+// A photo or sticker without caption from a paired chat has no text at all;
+// it must not crash the bot (a panic here re-delivered the update forever).
+func TestTelegramEmptyMessageFromPairedChat(t *testing.T) {
+	fake := newFakeTG(t)
+	s, _ := testServer(t, "never", "127.0.0.1:8899")
+	s.cfg.Telegram = TelegramConfig{Token: tgTestToken, Chats: []int64{42}}
+	s.tg = NewTelegram(s.cfg, s.queue, s.lib, fake.srv.URL)
+	m := &tgMessage{ID: 5, Text: "", Caption: ""}
+	m.Chat.ID = 42
+	s.tg.handle(t.Context(), tgTestToken, m)
+	if jobs := s.queue.List(); len(jobs) != 0 {
+		t.Fatalf("queued from an empty message: %+v", jobs)
+	}
+}
+
+// The stored offset belongs to one bot: Telegram update ids are per bot, so
+// a new token with the old (higher) offset would skip every message.
+func TestTelegramOffsetResetOnNewBot(t *testing.T) {
+	for _, tc := range []struct {
+		storedBot string
+		handled   bool
+	}{{"111111", true}, {"123456789", false}} {
+		fake := newFakeTG(t)
+		s, _ := testServer(t, "never", "127.0.0.1:8899")
+		s.cfg.Telegram = TelegramConfig{Token: tgTestToken, Chats: []int64{42}}
+		os.WriteFile(filepath.Join(s.cfg.dataDir, "telegram.json"), []byte(`{"offset":500,"bot":"`+tc.storedBot+`"}`), 0o600)
+		s.tg = NewTelegram(s.cfg, s.queue, s.lib, fake.srv.URL)
+		fake.push(3, 42, 9, "/durum")
+		fake.push(600, 42, 10, "/durum")
+		s.tg.Start(t.Context())
+		replied := func(msg string) bool {
+			for _, l := range fake.log() {
+				if strings.HasPrefix(l, "42|"+msg+"|") {
+					return true
+				}
+			}
+			return false
+		}
+		waitFor(t, "reply to the newest update", func() bool { return replied("10") })
+		if replied("9") != tc.handled {
+			t.Fatalf("stored bot %s: update below the stored offset handled=%v", tc.storedBot, !tc.handled)
+		}
+		if tc.handled {
+			raw, _ := os.ReadFile(filepath.Join(s.cfg.dataDir, "telegram.json"))
+			if !strings.Contains(string(raw), `"bot":"123456789"`) {
+				t.Fatalf("offset not stored with its bot: %s", raw)
+			}
+		}
+	}
+}
+
+// The pairing code has six digits: a chat gets a few tries per code, then
+// even the right code is ignored from it.
+func TestTelegramPairAttemptLimit(t *testing.T) {
+	fake := newFakeTG(t)
+	s, _ := testServer(t, "never", "127.0.0.1:8899")
+	s.cfg.Telegram = TelegramConfig{Token: tgTestToken}
+	s.tg = NewTelegram(s.cfg, s.queue, s.lib, fake.srv.URL)
+	s.tg.NewPairCode()
+	code := s.tg.Status().PairCode
+	wrong := "100000"
+	if code == wrong {
+		wrong = "100001"
+	}
+	msg := func(chat int64, text string) *tgMessage {
+		m := &tgMessage{ID: 1, Text: text}
+		m.Chat.ID = chat
+		return m
+	}
+	for range 5 {
+		s.tg.handle(t.Context(), tgTestToken, msg(777, "/start "+wrong))
+	}
+	s.tg.handle(t.Context(), tgTestToken, msg(777, "/start "+code))
+	if c := s.cfg.TelegramConf().Chats; len(c) != 0 {
+		t.Fatalf("paired after too many wrong codes: %v", c)
+	}
+	s.tg.handle(t.Context(), tgTestToken, msg(42, "/start "+code))
+	if c := s.cfg.TelegramConf().Chats; len(c) != 1 || c[0] != 42 {
+		t.Fatalf("other chat with the right code: %v", c)
+	}
+}

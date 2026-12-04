@@ -57,7 +57,7 @@ func sessionOf(r *httptest.ResponseRecorder) *http.Cookie {
 	return nil
 }
 
-// Only this computer or a browser that is already signed in makes codes.
+// Only this computer or a browser that is already paired makes codes.
 func TestPairCodeOnlyFromThisComputerOrSession(t *testing.T) {
 	s, h := testServer(t, "auto", "192.168.1.10:8899")
 	if r := pairReq(h, "POST", "/api/pair", "192.168.1.50:40000"); r.Code != 401 {
@@ -73,9 +73,14 @@ func TestPairCodeOnlyFromThisComputerOrSession(t *testing.T) {
 	if rec.Code != 403 {
 		t.Fatalf("bearer: %d", rec.Code)
 	}
+	// Nor is the token typed on the login page: it must not pair itself up.
 	signed := login(t, s, h, "192.168.1.50:40000", "")
-	if r := pairReq(h, "POST", "/api/pair", "192.168.1.50:40000", signed); r.Code != 200 {
-		t.Fatalf("signed-in phone: %d %s", r.Code, r.Body)
+	if r := pairReq(h, "POST", "/api/pair", "192.168.1.50:40000", signed); r.Code != 403 {
+		t.Fatalf("token-signed phone: %d %s", r.Code, r.Body)
+	}
+	paired := pairLogin(t, h, "192.168.1.51:40000", "")
+	if r := pairReq(h, "POST", "/api/pair", "192.168.1.51:40000", paired); r.Code != 200 {
+		t.Fatalf("paired phone: %d %s", r.Code, r.Body)
 	}
 	// "never" lets everyone in, but only a session or this computer pairs.
 	s.cfg.Auth = "never"

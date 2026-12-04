@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -90,7 +91,7 @@ func TestSessionCreateStoresOnlyHash(t *testing.T) {
 	if strings.Contains(string(raw), c.Value) || !strings.Contains(string(raw), hex.EncodeToString(sum[:])) {
 		t.Fatalf("file holds the cookie or lacks its hash:\n%s", raw)
 	}
-	l := listSessions(t, h, "192.168.1.50:1", c)
+	l := listSessions(t, h, "127.0.0.1:1", c)
 	if len(l.Sessions) != 1 || l.Current != l.Sessions[0].ID {
 		t.Fatalf("%+v", l)
 	}
@@ -108,7 +109,7 @@ func TestSessionCreateStoresOnlyHash(t *testing.T) {
 func TestSessionRevokeOneAndOthers(t *testing.T) {
 	s, h := testServer(t, "auto", "192.168.1.10:8899")
 	phone := login(t, s, h, "192.168.1.50:1", uaIPhone)
-	laptop := login(t, s, h, "192.168.1.60:1", uaLinux)
+	laptop := pairLogin(t, h, "192.168.1.60:1", uaLinux)
 	third := login(t, s, h, "192.168.1.70:1", uaLinux)
 	if phone.Value == laptop.Value || laptop.Value == third.Value {
 		t.Fatal("two devices got the same cookie")
@@ -157,7 +158,7 @@ func TestSessionRevokeOneAndOthers(t *testing.T) {
 func TestTokenRotateEndsAllSessions(t *testing.T) {
 	s, h := testServer(t, "auto", "192.168.1.10:8899")
 	phone := login(t, s, h, "192.168.1.50:1", uaIPhone)
-	laptop := login(t, s, h, "192.168.1.60:1", uaLinux)
+	laptop := pairLogin(t, h, "192.168.1.60:1", uaLinux)
 	oldTok := s.cfg.Token
 
 	r := call(h, "POST", "/api/token/rotate", "192.168.1.60:1", laptop, "", "")
@@ -188,12 +189,12 @@ func TestTokenRotateEndsAllSessions(t *testing.T) {
 	}
 }
 
-// The device list and its controls need a signed-in browser or this
+// The device list and its controls need a paired browser or this
 // computer: the token alone (Shortcut, extension) is not enough, and a web
 // page cannot use them (CSRF).
 func TestSessionsAPINeedsBrowser(t *testing.T) {
 	s, h := testServer(t, "auto", "192.168.1.10:8899")
-	c := login(t, s, h, "192.168.1.50:1", uaIPhone)
+	c := pairLogin(t, h, "192.168.1.50:1", uaIPhone)
 	id := listSessions(t, h, "192.168.1.50:1", c).Current
 	for _, x := range []struct{ method, path string }{
 		{"GET", "/api/sessions"}, {"DELETE", "/api/sessions/" + id},
@@ -295,7 +296,7 @@ func TestRevokedSessionEndsEventStream(t *testing.T) {
 	s, h := testServer(t, "auto", "192.168.1.10:8899")
 	s.eng = NewEngineManager(s.cfg)
 	c := login(t, s, h, "192.168.1.50:1", uaIPhone)
-	id := listSessions(t, h, "192.168.1.50:1", c).Current
+	id := listSessions(t, h, "127.0.0.1:1", c).Current
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.RemoteAddr, r.Host = "192.168.1.50:1", "example.com"
 		h.ServeHTTP(w, r)
@@ -389,5 +390,152 @@ func TestBackupLeavesSessionsOut(t *testing.T) {
 	}
 	if r := call(h, "GET", "/api/jobs", "192.168.1.50:1", c, "", ""); r.Code != 200 {
 		t.Fatalf("session lost: %d", r.Code)
+	}
+}
+
+// The token is for the Shortcut and the extension: add links and fetch the
+// results. Settings, the archive folder, backups (tokens, cookies) and the
+// Telegram bot need this computer or a paired browser.
+func TestAdminAPINeedsBrowser(t *testing.T) {
+	s, h := testServer(t, "auto", "192.168.1.10:8899")
+	s.tg = NewTelegram(s.cfg, s.queue, s.lib, "http://127.0.0.1:1")
+	c := pairLogin(t, h, "192.168.1.50:1", uaIPhone)
+	admin := []struct{ method, path string }{
+		{"GET", "/api/storage"}, {"POST", "/api/storage"}, {"GET", "/api/dirs"}, {"POST", "/api/dirs"},
+		{"GET", "/api/backup"}, {"POST", "/api/backup"}, {"GET", "/api/connect"}, {"POST", "/api/connect"},
+		{"GET", "/api/telegram"}, {"POST", "/api/telegram"}, {"POST", "/api/telegram/pair"}, {"POST", "/api/telegram/test"},
+		{"POST", "/api/settings"}, {"POST", "/api/queue"}, {"POST", "/api/about/install"},
+		{"POST", "/api/engines/channel"}, {"POST", "/api/engines/yt-dlp/rollback"}, {"POST", "/api/engines/yt-dlp/unhold"},
+		{"POST", "/api/cookies"}, {"DELETE", "/api/cookies/instagram.com"}, {"POST", "/api/cookies/browser"},
+	}
+	for _, x := range admin {
+		if r := call(h, x.method, x.path, "192.168.1.70:1", nil, s.cfg.Token, ""); r.Code != 403 {
+			t.Errorf("bearer %s %s: %d", x.method, x.path, r.Code)
+		}
+	}
+	for _, x := range []struct{ method, path string }{{"GET", "/api/storage"}, {"GET", "/api/dirs"}, {"GET", "/api/telegram"}} {
+		if r := call(h, x.method, x.path, "192.168.1.50:1", c, "", ""); r.Code != 200 {
+			t.Errorf("paired browser %s %s: %d", x.method, x.path, r.Code)
+		}
+		if r := call(h, x.method, x.path, "127.0.0.1:1", nil, "", ""); r.Code != 200 {
+			t.Errorf("this computer %s %s: %d", x.method, x.path, r.Code)
+		}
+	}
+	// What the Shortcut and the extension use keeps working with the token.
+	if r := call(h, "GET", "/api/jobs", "192.168.1.70:1", nil, s.cfg.Token, ""); r.Code != 200 {
+		t.Errorf("bearer GET /api/jobs: %d", r.Code)
+	}
+	req := httptest.NewRequest("POST", "/api/add", strings.NewReader("https://youtu.be/a1"))
+	req.Header.Set("Content-Type", "text/plain")
+	req.Header.Set("Authorization", "Bearer "+s.cfg.Token)
+	req.RemoteAddr = "192.168.1.70:1"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Errorf("bearer POST /api/add: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A new token is "every device out": paired Telegram chats too.
+func TestTokenRotateUnpairsTelegram(t *testing.T) {
+	s, h := testServer(t, "auto", "192.168.1.10:8899")
+	s.cfg.Telegram = TelegramConfig{Token: tgTestToken, Chats: []int64{42}}
+	if r := call(h, "POST", "/api/token/rotate", "127.0.0.1:1", nil, "", ""); r.Code != 200 {
+		t.Fatalf("rotate: %d %s", r.Code, r.Body)
+	}
+	if c := s.cfg.TelegramConf(); len(c.Chats) != 0 || c.Token != tgTestToken {
+		t.Fatalf("after rotate: chats %v, bot token kept %v", c.Chats, c.Token == tgTestToken)
+	}
+}
+
+// pairLogin signs a browser at remote in through phone pairing: a code made
+// on this computer, then the button on the pairing page.
+func pairLogin(t *testing.T, h http.Handler, remote, ua string) *http.Cookie {
+	t.Helper()
+	code, _ := newPairCode(t, h)
+	req := httptest.NewRequest("POST", "/pair", strings.NewReader(url.Values{"code": {code}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", pairOrigin)
+	req.Header.Set("User-Agent", ua)
+	req.RemoteAddr = remote
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	c := sessionOf(rec)
+	if rec.Code != http.StatusSeeOther || c == nil {
+		t.Fatalf("pair: %d %s", rec.Code, rec.Body)
+	}
+	return c
+}
+
+// Settings and everything that can lead to them need this computer or a
+// device paired by QR / pairing code. Typing the token on the login page
+// gives a session for adding links and fetching results, not admin rights:
+// otherwise the token alone would be admin (login, then settings, or a new
+// pairing code for itself).
+func TestAdminNeedsPairedDevice(t *testing.T) {
+	s, h := testServer(t, "auto", "192.168.1.10:8899")
+	tok := login(t, s, h, "192.168.1.50:1", uaIPhone)
+	paired := pairLogin(t, h, "192.168.1.60:1", uaLinux)
+	escalate := []struct{ method, path string }{
+		{"GET", "/api/backup"}, {"POST", "/api/storage"}, {"POST", "/api/pair"}, {"GET", "/api/sessions"},
+		{"POST", "/api/sessions/revoke-others"}, {"POST", "/api/token/rotate"},
+	}
+	for _, x := range escalate {
+		r := call(h, x.method, x.path, "192.168.1.50:1", tok, "", "")
+		if r.Code != 403 || !strings.Contains(r.Body.String(), "eşleştirilmiş") {
+			t.Errorf("token session %s %s: %d", x.method, x.path, r.Code)
+		}
+	}
+	// The token session still does what the token is for.
+	for _, p := range []string{"/api/jobs", "/api/library", "/api/subs", "/api/settings"} {
+		if r := call(h, "GET", p, "192.168.1.50:1", tok, "", ""); r.Code != 200 {
+			t.Errorf("token session GET %s: %d %s", p, r.Code, r.Body)
+		}
+	}
+	if r := call(h, "POST", "/api/add", "192.168.1.50:1", tok, "", ""); r.Code == 401 || r.Code == 403 {
+		t.Errorf("token session POST /api/add: %d %s", r.Code, r.Body)
+	}
+	// The UI learns which kind of session it has.
+	for _, x := range []struct {
+		remote string
+		c      *http.Cookie
+		want   string
+	}{{"192.168.1.50:1", tok, `"admin":false`}, {"192.168.1.60:1", paired, `"admin":true`}, {"127.0.0.1:1", nil, `"admin":true`}} {
+		if r := call(h, "GET", "/api/session", x.remote, x.c, "", ""); !strings.Contains(r.Body.String(), x.want) {
+			t.Errorf("session %s: %s, want %s", x.remote, r.Body, x.want)
+		}
+	}
+	// A paired device and this computer pass (rotate last: it ends every session).
+	for _, who := range []struct {
+		remote string
+		c      *http.Cookie
+	}{{"192.168.1.60:1", paired}, {"127.0.0.1:1", nil}} {
+		for _, x := range escalate {
+			if x.path == "/api/storage" { // an empty change is refused by the handler, not the gate
+				continue
+			}
+			if r := call(h, x.method, x.path, who.remote, who.c, "", ""); r.Code != 200 {
+				t.Errorf("%s %s %s: %d", who.remote, x.method, x.path, r.Code)
+			}
+		}
+	}
+}
+
+// Without required sign-in every client is trusted alike: the settings gate
+// stays open, while pairing and the device list still need this computer or
+// a paired device.
+func TestAdminOpenWithoutSignIn(t *testing.T) {
+	_, h := testServer(t, "never", "192.168.1.10:8899")
+	if r := call(h, "GET", "/api/backup", "192.168.1.70:1", nil, "", ""); r.Code != 200 {
+		t.Fatalf("auth never, GET /api/backup: %d %s", r.Code, r.Body)
+	}
+	if r := call(h, "GET", "/api/storage", "192.168.1.70:1", nil, "", ""); r.Code != 200 {
+		t.Fatalf("auth never, GET /api/storage: %d %s", r.Code, r.Body)
+	}
+	if r := call(h, "GET", "/api/session", "192.168.1.70:1", nil, "", ""); !strings.Contains(r.Body.String(), `"admin":true`) {
+		t.Fatalf("auth never, session: %s", r.Body)
+	}
+	if r := call(h, "POST", "/api/pair", "192.168.1.70:1", nil, "", ""); r.Code != 403 {
+		t.Fatalf("auth never, POST /api/pair: %d", r.Code)
 	}
 }

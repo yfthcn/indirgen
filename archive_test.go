@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -268,5 +269,59 @@ func TestLibrarySearchNormalizesAndFoldsTurkish(t *testing.T) {
 	}
 	if got := find("Jager"); len(got) != 0 {
 		t.Errorf("accents are not ignored: %v", got)
+	}
+}
+
+// Hidden files are never listed, so they are never served or zipped either.
+func TestLibraryHidesDotfiles(t *testing.T) {
+	dir, put := mkLib(t)
+	put("ok.mp4", "ok", 0)
+	put(".env", "SECRET", 0)
+	put(".ssh/id_ed25519", "KEY", 0)
+	put("a/.git/config", "GIT", 0)
+	l := NewLibrary(dir)
+	for _, p := range []string{".env", ".ssh/id_ed25519", "a/.git/config"} {
+		if f, _, err := l.OpenFile(p); err == nil {
+			f.Close()
+			t.Errorf("served %q", p)
+		}
+	}
+	for _, p := range []string{".ssh", "a/.git"} {
+		n, _ := l.Walk(p, func(string, *os.File, fs.FileInfo) error { return nil })
+		if n != 0 {
+			t.Errorf("zipped %d files of %q", n, p)
+		}
+	}
+	if f, _, err := l.OpenFile("ok.mp4"); err != nil {
+		t.Fatal(err)
+	} else {
+		f.Close()
+	}
+}
+
+// A downloaded file is whatever the site sent: an HTML or SVG file must never
+// run as a page of İndirgen's own origin. Only media is shown inline.
+func TestFileResponsesCannotRunAsPage(t *testing.T) {
+	dir, put := mkLib(t)
+	put("v.mp4", "video", 0)
+	put("s.mp3", "audio", 0)
+	put("f.jpg", "img", 0)
+	put("x.svg", `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`, 0)
+	put("p.html", "<script>alert(1)</script>", 0)
+	put("noext", "<html><script>alert(1)</script>", 0)
+	cfg := &Config{AllowedHosts: []string{"example.com"}, dataDir: t.TempDir()}
+	cfg.applyDefaults()
+	cfg.Auth, cfg.Library = "never", dir
+	srv := (&Server{cfg: cfg, hub: NewHub(), lib: NewLibrary(dir), ctx: context.Background()}).Handler()
+	for name, inline := range map[string]bool{"v.mp4": true, "s.mp3": true, "f.jpg": true, "x.svg": false, "p.html": false, "noext": false} {
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, httptest.NewRequest("GET", "/api/library/file?inline=1&path="+name, nil))
+		h := rec.Header()
+		if rec.Code != 200 || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Content-Security-Policy") != "sandbox; default-src 'none'" {
+			t.Errorf("%s: %d %v", name, rec.Code, h)
+		}
+		if gotInline := h.Get("Content-Disposition") == ""; gotInline != inline {
+			t.Errorf("%s: inline %v, want %v (%q)", name, gotInline, inline, h.Get("Content-Disposition"))
+		}
 	}
 }

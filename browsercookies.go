@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/exec"
@@ -67,8 +68,9 @@ func (c *CookieStore) Use(host string) (CookieArg, func()) {
 			return CookieArg{}, none
 		}
 		cp, err := c.writeRunCopy(raw)
-		if err != nil {
-			return CookieArg{File: src}, none // copy failed (disk full?): old behaviour
+		if err != nil { // disk full? the engine rewrites what it gets: never the stored file
+			slog.Warn("çerez kopyası yazılamadı, çerezsiz indiriliyor", "site", site, "hata", err)
+			return CookieArg{}, none
 		}
 		return CookieArg{File: cp}, func() { c.writeBack(cp, src, site); _ = os.Remove(cp) }
 	}

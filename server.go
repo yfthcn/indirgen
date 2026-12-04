@@ -146,10 +146,17 @@ func (s *Server) hasSession(r *http.Request) bool {
 	return ok
 }
 
-// browserOrLocal: this computer, or a signed-in browser. Pairing and the
-// device list need one of them; the token alone (Shortcut, extension) is
-// not enough.
-func (s *Server) browserOrLocal(r *http.Request) bool { return isLocal(r) || s.hasSession(r) }
+// pairedOrLocal: this computer, or a browser signed in by phone pairing (QR
+// or pairing code). Settings, pairing and the device list need one of them;
+// the token alone (Shortcut, extension, or typed on the login page) is not
+// enough.
+func (s *Server) pairedOrLocal(r *http.Request) bool {
+	if isLocal(r) {
+		return true
+	}
+	x, ok := s.currentSession(r)
+	return ok && x.Via == "qr"
+}
 
 // setSession signs this browser in for 90 days; via is "token" or "qr".
 func (s *Server) setSession(w http.ResponseWriter, r *http.Request, via string) {
@@ -316,7 +323,8 @@ func versionedIndex(static fs.FS) ([]byte, map[string]string) {
 
 func (s *Server) sessionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]any{"authed": s.authed(r), "auth_required": s.cfg.AuthRequired(), "version": version})
+		writeJSON(w, 200, map[string]any{"authed": s.authed(r), "auth_required": s.cfg.AuthRequired(), "version": version,
+			"admin": !s.cfg.AuthRequired() || s.pairedOrLocal(r)})
 	})
 	mux.HandleFunc("POST /api/login", s.handleLogin)
 	mux.HandleFunc("POST /api/pair", s.api(s.handlePairCode))
@@ -356,7 +364,7 @@ func (s *Server) engineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/about/check", s.api(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, s.upd.Check(r.Context()))
 	}))
-	mux.HandleFunc("POST /api/about/install", s.api(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/about/install", s.api(s.admin("güncelleme", func(w http.ResponseWriter, r *http.Request) {
 		// Not tied to the request: closing the tab must not abort a swap.
 		ver, err := s.upd.Install(s.ctx)
 		if err != nil {
@@ -365,7 +373,7 @@ func (s *Server) engineRoutes(mux *http.ServeMux) {
 		}
 		writeJSON(w, 202, map[string]string{"version": ver})
 		s.restartSoon()
-	}))
+	})))
 	mux.HandleFunc("GET /api/engines", s.api(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, s.eng.States())
 	}))
@@ -377,15 +385,15 @@ func (s *Server) engineRoutes(mux *http.ServeMux) {
 		go s.eng.UpdateAll(s.ctx, r.URL.Query().Get("force") == "1")
 		writeOK(w, 202)
 	}))
-	mux.HandleFunc("POST /api/engines/{name}/rollback", s.api(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/engines/{name}/rollback", s.api(s.admin("motorlar", func(w http.ResponseWriter, r *http.Request) {
 		if err := s.eng.Rollback(r.PathValue("name")); err != nil {
 			writeErr(w, 400, err.Error())
 			return
 		}
 		s.hub.Publish("engines", s.eng.States())
 		writeOK(w, 200)
-	}))
-	mux.HandleFunc("POST /api/engines/{name}/unhold", s.api(func(w http.ResponseWriter, r *http.Request) {
+	})))
+	mux.HandleFunc("POST /api/engines/{name}/unhold", s.api(s.admin("motorlar", func(w http.ResponseWriter, r *http.Request) {
 		name := r.PathValue("name")
 		if _, ok := specByName(name); !ok {
 			writeErr(w, 400, "bilinmeyen motor")
@@ -393,8 +401,8 @@ func (s *Server) engineRoutes(mux *http.ServeMux) {
 		}
 		go func() { _ = s.eng.Unhold(s.ctx, name) }()
 		writeOK(w, 202)
-	}))
-	mux.HandleFunc("POST /api/engines/channel", s.api(s.handleChannel))
+	})))
+	mux.HandleFunc("POST /api/engines/channel", s.api(s.admin("motorlar", s.handleChannel)))
 }
 
 // jobRoutes: looking at links, adding, and the download queue.
@@ -427,7 +435,7 @@ func (s *Server) jobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/queue", s.api(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, s.queue.State())
 	}))
-	mux.HandleFunc("POST /api/queue", s.api(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/queue", s.api(s.admin("ayarlar", func(w http.ResponseWriter, r *http.Request) {
 		var body QueueSettings
 		if !readBody(w, r, &body) {
 			return
@@ -438,7 +446,7 @@ func (s *Server) jobRoutes(mux *http.ServeMux) {
 		}
 		s.queue.schedule() // apply now: state and banner follow at once
 		writeJSON(w, 200, s.queue.State())
-	}))
+	})))
 }
 
 func (s *Server) handleBrowse(w http.ResponseWriter, r *http.Request) {
@@ -466,7 +474,7 @@ func (s *Server) settingsRoutes(mux *http.ServeMux) {
 		writeJSON(w, 200, map[string]any{"pacing": s.cfg.Pacing(), "presets": pacePresets,
 			"custom": map[string]string{"sleep_request": req, "sleep_file": file}})
 	}))
-	mux.HandleFunc("POST /api/settings", s.api(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/settings", s.api(s.admin("ayarlar", func(w http.ResponseWriter, r *http.Request) {
 		var p Pacing
 		if !readBody(w, r, &p) {
 			return
@@ -476,21 +484,21 @@ func (s *Server) settingsRoutes(mux *http.ServeMux) {
 			return
 		}
 		writeJSON(w, 200, s.cfg.Pacing())
-	}))
-	mux.HandleFunc("GET /api/storage", s.api(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.storageInfo()) }))
-	mux.HandleFunc("POST /api/storage", s.api(s.handleStorage))
-	mux.HandleFunc("GET /api/dirs", s.api(s.handleDirs))
-	mux.HandleFunc("POST /api/dirs", s.api(s.handleMkdir))
-	mux.HandleFunc("GET /api/backup", s.api(s.handleBackup))
-	mux.HandleFunc("POST /api/backup", s.api(s.handleRestore))
-	mux.HandleFunc("GET /api/connect", s.api(func(w http.ResponseWriter, r *http.Request) {
+	})))
+	mux.HandleFunc("GET /api/storage", s.api(s.admin("arşiv klasörü", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.storageInfo()) })))
+	mux.HandleFunc("POST /api/storage", s.api(s.admin("arşiv klasörü", s.handleStorage)))
+	mux.HandleFunc("GET /api/dirs", s.api(s.admin("arşiv klasörü", s.handleDirs)))
+	mux.HandleFunc("POST /api/dirs", s.api(s.admin("arşiv klasörü", s.handleMkdir)))
+	mux.HandleFunc("GET /api/backup", s.api(s.admin("yedek", s.handleBackup)))
+	mux.HandleFunc("POST /api/backup", s.api(s.admin("yedek", s.handleRestore)))
+	mux.HandleFunc("GET /api/connect", s.api(s.admin("ağ erişimi", func(w http.ResponseWriter, r *http.Request) {
 		ci := s.connectInfo()
 		if s.cfg.ListenOverridden() {
 			ci.CanEdit = false // -listen on the command line wins over the toggle
 		}
 		writeJSON(w, 200, ci)
-	}))
-	mux.HandleFunc("POST /api/connect", s.api(func(w http.ResponseWriter, r *http.Request) {
+	})))
+	mux.HandleFunc("POST /api/connect", s.api(s.admin("ağ erişimi", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			LAN bool `json:"lan"`
 		}
@@ -507,7 +515,7 @@ func (s *Server) settingsRoutes(mux *http.ServeMux) {
 		}
 		writeOK(w, 202)
 		s.restartSoon()
-	}))
+	})))
 }
 
 func (s *Server) cookieRoutes(mux *http.ServeMux) {
@@ -517,7 +525,7 @@ func (s *Server) cookieRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/cookies/browser", s.api(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, s.browserCookieInfo())
 	}))
-	mux.HandleFunc("POST /api/cookies/browser", s.api(s.handleBrowserCookies))
+	mux.HandleFunc("POST /api/cookies/browser", s.api(s.admin("çerezler", s.handleBrowserCookies)))
 	// analyze: which sites does this export contain? Nothing is stored.
 	mux.HandleFunc("POST /api/cookies/analyze", s.api(func(w http.ResponseWriter, r *http.Request) {
 		var body struct{ Content string }
@@ -533,7 +541,7 @@ func (s *Server) cookieRoutes(mux *http.ServeMux) {
 		writeJSON(w, 200, a)
 	}))
 	// import: store only the selected sites (or the site of "host").
-	mux.HandleFunc("POST /api/cookies", s.api(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/cookies", s.api(s.admin("çerezler", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Host    string   `json:"host"`
 			Sites   []string `json:"sites"`
@@ -552,10 +560,10 @@ func (s *Server) cookieRoutes(mux *http.ServeMux) {
 			return
 		}
 		writeJSON(w, 200, map[string]any{"saved": saved})
-	}))
-	mux.HandleFunc("DELETE /api/cookies/{host}", s.api(func(w http.ResponseWriter, r *http.Request) {
+	})))
+	mux.HandleFunc("DELETE /api/cookies/{host}", s.api(s.admin("çerezler", func(w http.ResponseWriter, r *http.Request) {
 		s.result(w, s.cookies.Delete(r.PathValue("host")))
-	}))
+	})))
 }
 
 func (s *Server) subRoutes(mux *http.ServeMux) {
@@ -590,17 +598,17 @@ func (s *Server) subRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) telegramRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/telegram", s.api(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/telegram", s.api(s.admin("Telegram", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, s.tg.Status())
-	}))
-	mux.HandleFunc("POST /api/telegram", s.api(s.handleTelegram))
-	mux.HandleFunc("POST /api/telegram/pair", s.api(func(w http.ResponseWriter, r *http.Request) {
+	})))
+	mux.HandleFunc("POST /api/telegram", s.api(s.admin("Telegram", s.handleTelegram)))
+	mux.HandleFunc("POST /api/telegram/pair", s.api(s.admin("Telegram", func(w http.ResponseWriter, r *http.Request) {
 		s.tg.NewPairCode()
 		writeJSON(w, 200, s.tg.Status())
-	}))
-	mux.HandleFunc("POST /api/telegram/test", s.api(func(w http.ResponseWriter, r *http.Request) {
+	})))
+	mux.HandleFunc("POST /api/telegram/test", s.api(s.admin("Telegram", func(w http.ResponseWriter, r *http.Request) {
 		s.result(w, s.tg.Test(r.Context()))
-	}))
+	})))
 }
 
 func (s *Server) libraryRoutes(mux *http.ServeMux) {
@@ -753,11 +761,16 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 
 // serveContent sends an open file with its media type, as a download unless
 // attach is false (the preview). Range requests work: seeking in videos.
+// A file is whatever a site sent: it never runs as a page of this origin,
+// and only video, audio and raster images (never SVG, see imageExts) are
+// shown inline.
 func serveContent(w http.ResponseWriter, r *http.Request, f *os.File, st fs.FileInfo, name string, attach bool) {
 	if ct := mime.TypeByExtension(filepath.Ext(name)); ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}
-	if attach {
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	if attach || kindOf(name) == "other" {
 		w.Header().Set("Content-Disposition", contentDisposition(name))
 	}
 	http.ServeContent(w, r, name, st.ModTime(), f)

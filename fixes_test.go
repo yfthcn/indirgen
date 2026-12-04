@@ -38,9 +38,10 @@ func TestFirstLineKeepsUTF8(t *testing.T) {
 func TestRollbackDoesNotBlockLookups(t *testing.T) {
 	gh, m := setup(t)
 	slow := []byte("#!/bin/sh\nsleep 1\necho 2026.10.01\n")
-	gh.publish("yt-dlp/yt-dlp", "2026.10.01", map[string][]byte{"yt-dlp_linux": slow})
+	gh.publish("yt-dlp/yt-dlp", "2026.10.01", map[string][]byte{"yt-dlp_linux": slow, "SHA2-256SUMS": []byte(sum(slow) + "  yt-dlp_linux\n")})
 	m.UpdateAll(context.Background(), false)
-	gh.publish("yt-dlp/yt-dlp", "2026.10.06", map[string][]byte{"yt-dlp_linux": script("2026.10.06")})
+	next := script("2026.10.06")
+	gh.publish("yt-dlp/yt-dlp", "2026.10.06", map[string][]byte{"yt-dlp_linux": next, "SHA2-256SUMS": []byte(sum(next) + "  yt-dlp_linux\n")})
 	m.UpdateAll(context.Background(), false)
 	if m.States()[0].Previous == "" {
 		t.Fatal("no previous install to roll back to")

@@ -35,6 +35,7 @@ func TestBannerMarksSystemEngines(t *testing.T) {
 }
 
 func TestEngineInstallable(t *testing.T) {
+	isolatePath(t)
 	cfg := &Config{dataDir: t.TempDir()}
 	cfg.applyDefaults()
 	m := NewEngineManager(cfg)

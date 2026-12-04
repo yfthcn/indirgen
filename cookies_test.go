@@ -156,3 +156,21 @@ func TestRejectsGarbage(t *testing.T) {
 		}
 	}
 }
+
+// The engine may rewrite the cookie file it gets, so it must never get the
+// stored one: when the per-run copy cannot be written, run without cookies.
+func TestUseNeverHandsOutStoredCookies(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cookies")
+	c := NewCookieStore(dir)
+	if _, err := c.Import([]byte(netscapeExport()), []string{"instagram.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir+".run", []byte("not a folder"), 0o600); err != nil { // copy fails
+		t.Fatal(err)
+	}
+	arg, done := c.Use("www.instagram.com")
+	defer done()
+	if arg.File != "" {
+		t.Fatalf("got cookie file %q, want none", arg.File)
+	}
+}

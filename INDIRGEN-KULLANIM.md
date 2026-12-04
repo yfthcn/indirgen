@@ -164,6 +164,8 @@ indirgen uninstall -purge -yes   # onay sormadan
 
 Veri klasörünün içeriği: `config.json` (ayarlar ve token), `jobs.json` (kuyruk/geçmiş), `subscriptions.json`, `telegram.json`, `sessions.json` (oturumlar, yalnızca SHA-256 özetleri), `api-cache.json` (GitHub ETag önbelleği), `cookies/` (site başına, 0600), `archive/` (`yt-dlp.txt`, `gallery-dl.sqlite3`: "indirildi/görüldü" kayıtları), `engines/`, `parts/`, `temp/`.
 
+Arşiv klasörü (Ayarlar → Arşiv klasörü) yazılabilen her klasör olabilir: ev klasörü, `/media`, `/mnt` ya da `/data`, `/tank` gibi bir disk. Olamayanlar: gizli klasörler (adı nokta ile başlayan, ör. `~/.ssh`), sistem klasörleri ve altları (`/etc`, `/usr`, `/var`, `/boot`, `/root`, `/proc`, `/sys`, `/dev`, `/bin`, `/sbin`, `/lib`, `/lib64`, `/opt`; ev klasörü bunlardan birinin altındaysa ev klasörü yine seçilebilir), `/` ve İndirgen'in veri klasörü. Sembolik bağlantının gösterdiği yer de aynı kurallara uyar. Yeni klasör yeniden başlatınca kullanılır; Docker'da klasör `compose.yaml`'dan gelir, burada değiştirilmez.
+
 ---
 
 ## 6. Erişim ve güvenlik
@@ -171,6 +173,7 @@ Veri klasörünün içeriği: `config.json` (ayarlar ve token), `jobs.json` (kuy
 - **Varsayılan: yalnızca bu bilgisayar** (`127.0.0.1:8899`), şifre yok.
 - **Ağ erişimi:** Ayarlar → Telefon ve eklenti → Ağ erişimi. `listen` `0.0.0.0:8899` olur. Bundan sonra başka cihazlar **erişim token'ı** ister. Bu bilgisayardan gelen istekler token istemez.
 - Token: `indirgen token`. Giriş büyük/küçük harfe duyarsız (iPhone baş harfi büyütse de çalışır).
+- Token tek başına (iPhone Kestirmesi, eklenti) bağlantı ekler, kuyruğu ve dosyaları getirir. Ayarlar, arşiv klasörü, yedek, Telegram, çerezler, ağ erişimi, telefon bağlama ve bağlı cihazlar yalnızca bu bilgisayardan ya da QR / eşleştirme koduyla eşleştirilmiş bir cihazdan yönetilir. Token ile oturum açmış tarayıcı bağlantı ekler ve indirir, ayarları değiştiremez; ayarlar için cihazı QR ile eşleştir (6.1).
 - İndirgen yalnızca IP adreslerine, `localhost`'a ve bilgisayarın kendi adına (`ad`, `ad.local`, `ad.lan`) yanıt verir; DNS rebinding saldırılarını engeller. Başka bir adla açacaksan `config.json` → `allowed_hosts` ya da `INDIRGEN_ALLOWED_HOSTS`.
 - **İnternete doğrudan açma.** Ev ağı ya da VPN (WireGuard, Tailscale) üzerinden kullan.
 
@@ -183,7 +186,7 @@ Ayarlar → Telefon ve eklenti → **Telefonu bağla**:
 
 ### 6.2 Bağlı cihazlar
 
-Ayarlar → Telefon ve eklenti → **Bağlı cihazlar**: her oturum (cihaz adı, giriş yolu, ilk/son görülme, IP). Satır başına **Çıkış yaptır**, **Diğer tüm cihazları çıkar**, **Token'ı yenile** (bütün oturumları kapatır; iPhone Kestirmesi ve eklentideki token'ın da güncellenmesi gerekir). Oturumlar 90 gün kullanılmazsa silinir. Bu bilgisayar listede görünmez.
+Ayarlar → Telefon ve eklenti → **Bağlı cihazlar**: her oturum (cihaz adı, giriş yolu, ilk/son görülme, IP). Satır başına **Çıkış yaptır**, **Diğer tüm cihazları çıkar**, **Token'ı yenile** (bütün oturumları kapatır, Telegram sohbetlerinin eşleşmesini kaldırır; iPhone Kestirmesi ve eklentideki token'ın da güncellenmesi gerekir). Oturumlar 90 gün kullanılmazsa silinir. Bu bilgisayar listede görünmez.
 
 ### 6.3 Güvenlik duvarı (ufw) ve VPN
 

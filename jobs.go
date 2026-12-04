@@ -706,6 +706,9 @@ func (q *Queue) finish(ctx context.Context, id string, err error) {
 	if !ok {
 		return
 	}
+	if j.cancel != nil {
+		defer j.cancel() // after ctx.Err() below tells a shutdown apart
+	}
 	j.cancel = nil
 	j.Speed, j.ETA, j.Phase = 0, 0, ""
 	if ctx.Err() == nil {

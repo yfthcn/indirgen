@@ -107,6 +107,24 @@ func tarXZOf(t *testing.T, root string, files map[string][]byte) []byte {
 	return b
 }
 
+// isolatePath sets PATH to a fresh folder holding only the named tools, so
+// a system yt-dlp, gallery-dl, ffmpeg or deno never becomes the fallback.
+// The fake engines are "#!/bin/sh" scripts and need nothing from PATH.
+func isolatePath(t *testing.T, tools ...string) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, tool := range tools {
+		p, err := exec.LookPath(tool)
+		if err != nil {
+			t.Skipf("%s not installed", tool)
+		}
+		if err := os.Symlink(p, filepath.Join(dir, tool)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir)
+}
+
 func setup(t *testing.T) (*fakeGitHub, *EngineManager) {
 	if runtime.GOOS != "linux" {
 		t.Skip("engine install test uses shell scripts as fake binaries")
@@ -114,7 +132,7 @@ func setup(t *testing.T) (*fakeGitHub, *EngineManager) {
 	gh := newFakeGitHub(t)
 	t.Setenv("INDIRGEN_GITHUB_API", gh.srv.URL)
 	t.Setenv("INDIRGEN_CODEBERG_API", gh.srv.URL+"/cb")
-	t.Setenv("PATH", "/usr/bin:/bin") // no system yt-dlp/gallery-dl fallback
+	isolatePath(t, "tar", "xz", "sleep") // no system yt-dlp/gallery-dl/ffmpeg fallback
 	cfg := &Config{dataDir: t.TempDir(), AutoUpdate: true}
 	cfg.applyDefaults()
 	m := NewEngineManager(cfg)
@@ -253,12 +271,13 @@ func TestBrokenBinaryNeverReplacesWorkingOne(t *testing.T) {
 
 func TestPrereleaseIgnored(t *testing.T) {
 	gh, m := setup(t)
-	gh.publish("yt-dlp/yt-dlp", "2026.11.01", map[string][]byte{"yt-dlp_linux": script("2026.11.01")})
+	yt := script("2026.11.01")
+	gh.publish("yt-dlp/yt-dlp", "2026.11.01", map[string][]byte{"yt-dlp_linux": yt, "SHA2-256SUMS": []byte(sum(yt) + "  yt-dlp_linux\n")})
 	gh.mu.Lock()
 	gh.releases["yt-dlp/yt-dlp"].Prerelease = true
 	gh.mu.Unlock()
 	m.UpdateAll(context.Background(), false)
-	if s := m.States()[0]; s.Available {
+	if s := m.States()[0]; s.Source == "managed" || s.Key != "" {
 		t.Fatalf("prerelease installed: %+v", s)
 	}
 }
@@ -281,5 +300,59 @@ func TestFFmpegFresh(t *testing.T) {
 		if got := ffmpegFresh(c.cur, c.latest); got != c.fresh {
 			t.Errorf("%s → %s = %v", c.cur, c.latest, got)
 		}
+	}
+}
+
+// Lifting a hold while a periodic check runs must still install the latest:
+// the check that is running started before the hold was lifted.
+func TestUnholdWaitsForRunningCheck(t *testing.T) {
+	gh, m := setup(t)
+	publishAll(t, gh, "2026.10.01", false)
+	m.UpdateAll(context.Background(), false)
+	m.setState("yt-dlp", func(s *EngineState) { s.Held = true })
+	publishAll(t, gh, "2026.10.06", false)
+
+	m.running.Lock() // a periodic check is in progress
+	done := make(chan error)
+	go func() { done <- m.Unhold(context.Background(), "yt-dlp") }()
+	waitFor(t, "hold lifted", func() bool { return !m.States()[0].Held })
+	m.running.Unlock()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if s := m.States()[0]; s.Version != "2026.10.06" {
+		t.Fatalf("unhold dropped during a running check: %+v", s)
+	}
+}
+
+// auto_update off: the start only installs what is missing, it never
+// replaces an engine that is already installed.
+func TestLoopWithoutAutoUpdateOnlyInstallsMissing(t *testing.T) {
+	gh, m := setup(t)
+	publishAll(t, gh, "2026.10.01", false)
+	m.UpdateAll(context.Background(), false)
+	installed := m.States()[0]
+	// gallery-dl disappears from disk, yt-dlp gets a new release.
+	m.setState("gallery-dl", func(s *EngineState) { s.Source, s.Path, s.Available = "missing", "", false })
+	publishAll(t, gh, "2026.10.06", false)
+	m.cfg.AutoUpdate = false
+	m.Loop(context.Background()) // returns: no periodic checks
+	st := m.States()
+	if st[0].Version != installed.Version || st[0].Dir != installed.Dir {
+		t.Fatalf("installed engine updated with auto_update off: %+v", st[0])
+	}
+	if st[1].Source != "managed" || !st[1].Available {
+		t.Fatalf("missing engine not installed: %+v", st[1])
+	}
+}
+
+// A release without a checksum file is not installed: like the self-update,
+// an engine that cannot be verified never runs.
+func TestReleaseWithoutChecksumRefused(t *testing.T) {
+	gh, m := setup(t)
+	gh.publish("yt-dlp/yt-dlp", "2026.10.01", map[string][]byte{"yt-dlp_linux": script("2026.10.01")})
+	m.UpdateAll(context.Background(), false)
+	if s := m.States()[0]; s.Source == "managed" || s.Error == "" {
+		t.Fatalf("unverified engine installed: %+v", s)
 	}
 }

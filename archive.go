@@ -106,6 +106,12 @@ func skipName(name string) bool {
 	return strings.Contains(n, ".part-frag") || strings.Contains(n, ".temp.")
 }
 
+// hiddenRel: a library path that the listing never shows (one of its parts
+// is a dotfile or an unfinished download), so it is never served either.
+func hiddenRel(rel string) bool {
+	return rel != "" && slices.ContainsFunc(strings.Split(rel, "/"), skipName)
+}
+
 var videoExts = map[string]bool{"mp4": true, "mkv": true, "webm": true, "mov": true, "m4v": true,
 	"avi": true, "flv": true, "ts": true, "3gp": true}
 
@@ -306,7 +312,7 @@ func (l *Library) List(q LibQuery) (*LibListing, error) {
 // OpenFile opens a library file for reading. The caller closes it.
 func (l *Library) OpenFile(raw string) (*os.File, fs.FileInfo, error) {
 	rel, err := cleanRel(raw)
-	if err != nil || rel == "" {
+	if err != nil || rel == "" || hiddenRel(rel) {
 		return nil, nil, errLibNotFound
 	}
 	root, err := l.open()
@@ -349,7 +355,7 @@ func (l *Library) Walk(raw string, fn func(rel string, f *os.File, st fs.FileInf
 	}
 	defer root.Close()
 	dirPath := cmp.Or(rel, ".")
-	if st, err := root.Stat(dirPath); err != nil || !st.IsDir() {
+	if st, err := root.Stat(dirPath); err != nil || !st.IsDir() || hiddenRel(rel) {
 		return 0, errLibNotFound
 	}
 	n := 0

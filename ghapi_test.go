@@ -253,6 +253,7 @@ func TestEngineRateLimitState(t *testing.T) {
 	defer srv.Close()
 	t.Setenv("INDIRGEN_GITHUB_API", srv.URL)
 	t.Setenv("INDIRGEN_CODEBERG_API", srv.URL+"/cb")
+	isolatePath(t)
 	cfg := &Config{dataDir: t.TempDir(), AutoUpdate: true}
 	cfg.applyDefaults()
 	m := NewEngineManager(cfg)
@@ -317,6 +318,7 @@ func TestEngineUpdateEndpointDuringHold(t *testing.T) {
 	defer srv.Close()
 	t.Setenv("INDIRGEN_GITHUB_API", srv.URL)
 	t.Setenv("INDIRGEN_CODEBERG_API", srv.URL+"/cb")
+	isolatePath(t)
 	s, h := testServer(t, "auto", "127.0.0.1:8899")
 	s.eng = NewEngineManager(s.cfg)
 	until := time.Now().Add(25 * time.Minute).Truncate(time.Second)

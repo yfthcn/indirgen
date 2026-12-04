@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -54,12 +55,16 @@ func (c *Config) SetLayout(layout string) error {
 	return c.Save()
 }
 
+// systemDirs never hold the archive, nor anything below them.
+var systemDirs = []string{"/etc", "/usr", "/var", "/boot", "/root", "/proc", "/sys", "/dev", "/bin", "/sbin", "/lib", "/lib64", "/opt"}
+
 // checkLibraryDir makes sure dir can be the archive: absolute, not the data
-// folder (or inside it) and writable. It is created when missing.
+// folder (or inside it), no hidden folder, no system folder (outside home),
+// also after following symlinks, and writable. It is created when missing.
 func (c *Config) checkLibraryDir(dir string) (string, error) {
 	dir = strings.TrimSpace(dir)
+	home, _ := os.UserHomeDir()
 	if rest, ok := strings.CutPrefix(dir, "~"); ok && (rest == "" || strings.HasPrefix(rest, "/")) {
-		home, _ := os.UserHomeDir()
 		dir = home + rest
 	}
 	if !filepath.IsAbs(dir) {
@@ -69,6 +74,23 @@ func (c *Config) checkLibraryDir(dir string) (string, error) {
 	data, _ := filepath.Abs(c.dataDir)
 	if dir == "/" || isWithin(dir, data) || isWithin(data, dir) {
 		return "", errors.New("bu klasör arşiv olamaz (kök ya da İndirgen'in veri klasörü)")
+	}
+	c.mu.RLock()
+	inUse := dir == c.Library // choosing it again only cancels a pending change
+	c.mu.RUnlock()
+	// Every device with the token can read the archive: never ~/.ssh, /etc
+	// and the like, neither as written nor where a symlink leads.
+	realHome := resolveExisting(home)
+	for _, p := range []string{dir, resolveExisting(dir)} {
+		if slices.ContainsFunc(strings.Split(p, string(filepath.Separator)), func(seg string) bool { return strings.HasPrefix(seg, ".") }) {
+			return "", errors.New("gizli klasör (adı nokta ile başlayan) arşiv olamaz")
+		}
+		if inUse || home != "" && home != "/" && (isWithin(home, p) || isWithin(realHome, p)) {
+			continue // a home below /var (Fedora Atomic: /home → /var/home) is still home
+		}
+		if i := slices.IndexFunc(systemDirs, func(root string) bool { return isWithin(root, p) }); i >= 0 {
+			return "", fmt.Errorf("sistem klasörü (%s) arşiv olamaz", systemDirs[i])
+		}
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", fmt.Errorf("klasör oluşturulamadı: %w", err)
@@ -80,6 +102,21 @@ func (c *Config) checkLibraryDir(dir string) (string, error) {
 	f.Close()
 	os.Remove(f.Name())
 	return dir, nil
+}
+
+// resolveExisting follows the symlinks in the part of dir that exists; the
+// missing rest is appended as written.
+func resolveExisting(dir string) string {
+	rest := ""
+	for p := dir; ; p = filepath.Dir(p) {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(r, rest)
+		}
+		if p == filepath.Dir(p) {
+			return dir
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+	}
 }
 
 // SetLibraryDir stores a new archive folder; it is used from the next start.
@@ -217,7 +254,7 @@ func (s *Server) handleStorage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDirs(w http.ResponseWriter, r *http.Request) {
-	p := cmpOr(r.URL.Query().Get("path"), s.cfg.Storage().Library)
+	p := cmp.Or(r.URL.Query().Get("path"), s.cfg.Storage().Library)
 	// A folder that does not exist (yet): show the nearest one that does.
 	for i := 0; i < 20 && filepath.IsAbs(p) && !isDir(p); i++ {
 		p = parentDir(p)
@@ -261,11 +298,4 @@ func (s *Server) handleMkdir(w http.ResponseWriter, r *http.Request) {
 	}
 	l.Places = places()
 	writeJSON(w, 200, l)
-}
-
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }

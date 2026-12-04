@@ -236,13 +236,26 @@ func deviceName(ua string) string {
 }
 
 // needBrowser answers 403 unless the request comes from this computer or a
-// signed-in browser; what names the thing managed.
+// paired browser; what names the thing managed.
 func (s *Server) needBrowser(w http.ResponseWriter, r *http.Request, what string) bool {
-	if s.browserOrLocal(r) {
+	if s.pairedOrLocal(r) {
 		return true
 	}
-	writeErr(w, 403, what+" yalnızca bu bilgisayardan ya da oturum açmış bir tarayıcıdan yönetilir")
+	writeErr(w, 403, what+" yalnızca bu bilgisayardan ya da QR / eşleştirme koduyla eşleştirilmiş bir cihazdan yönetilir")
 	return false
+}
+
+// admin limits h to this computer and paired browsers: the token alone
+// (Shortcut, extension, a token login) adds links and fetches results, it
+// does not change settings. Without required sign-in every client is
+// trusted alike.
+func (s *Server) admin(what string, h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.cfg.AuthRequired() && !s.needBrowser(w, r, what) {
+			return
+		}
+		h(w, r)
+	}
 }
 
 // handleSessions (GET /api/sessions): the connected devices, with the one
@@ -286,7 +299,11 @@ func (s *Server) handleTokenRotate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.sessions.DeleteAll()
-	slog.Info("token yenilendi, bütün oturumlar kapatıldı")
+	if err := s.cfg.SetTelegram(func(c *TelegramConfig) { c.Chats = nil }); err != nil {
+		writeErr(w, 500, "Telegram eşleşmeleri silinemedi: "+err.Error())
+		return
+	}
+	slog.Info("token yenilendi, bütün oturumlar ve Telegram eşleşmeleri kapatıldı")
 	if isLocal(r) {
 		writeJSON(w, 200, map[string]string{"token": tok})
 		return

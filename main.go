@@ -239,6 +239,16 @@ func orDash(s string) string {
 	return s
 }
 
+// listenNetwork: Go turns "0.0.0.0" into a dual-stack [::] socket. Network
+// access stays IPv4 (the addresses the UI shows) so no global IPv6 address
+// is opened by surprise; every other address listens as given.
+func listenNetwork(addr string) string {
+	if host, _, _ := net.SplitHostPort(addr); host == "0.0.0.0" {
+		return "tcp4"
+	}
+	return "tcp"
+}
+
 func serve(cfg *Config) {
 	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -250,7 +260,7 @@ func serve(cfg *Config) {
 
 	srv := newServer(ctx, cfg, restart)
 
-	ln, err := net.Listen("tcp", cfg.Listen)
+	ln, err := net.Listen(listenNetwork(cfg.Listen), cfg.Listen)
 	if err != nil {
 		fatal(friendlyListenError(cfg.Listen, err))
 	}

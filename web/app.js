@@ -437,7 +437,7 @@ function renderEngines(){
   $("#engList").innerHTML = e.map(x => `<div class="erow">
       <i class="dot ${x.updating?"warn pulse":x.available?"ok":x.required?"bad":""}"></i>
       <div><span class="n">${esc(x.name)}</span> <span class="v">${esc(x.version||"–")}</span>
-        <div class="meta"><span class="tag">${esc(t("src_"+x.source))}</span>${x.verified?`<span class="tag ok">${esc(t("verified"))}</span>`:""}${x.latest && x.latest!==x.version?`<span class="tag u-accent"">${esc(t("latest",{v:x.latest}))}</span>`:""}${x.held?`<span class="tag">${esc(t("held"))}</span>`:""}
+        <div class="meta"><span class="tag">${esc(t("src_"+x.source))}</span>${x.verified?`<span class="tag ok">${esc(t("verified"))}</span>`:""}${x.latest && x.latest!==x.version?`<span class="tag u-accent">${esc(t("latest",{v:x.latest}))}</span>`:""}${x.held?`<span class="tag">${esc(t("held"))}</span>`:""}
         ${x.source==="managed"?`<span>${esc(t("updated_ago",{t:ago(x.updated)}))}</span>`:""}<span>${esc(t("checked_ago",{t:ago(x.checked)}))}</span></div></div>
       <div class="eact">${x.channel && x.source!=="system"?`<div class="seg sm" title="${esc(t("ch_hint"))}"><button data-ch="stable" class="${x.channel==="stable"?"on":""}">${esc(t("ch_stable"))}</button><button data-ch="nightly" class="${x.channel==="nightly"?"on":""}">${esc(t("ch_nightly"))}</button></div>`:""}
         ${x.held?`<button class="btn sm ghost" data-uh="${esc(x.name)}">${esc(t("unhold"))}</button>`:x.previous?`<button class="btn sm ghost" data-rb="${esc(x.name)}">${esc(t("rollback"))}</button>`:""}</div>
@@ -1565,6 +1565,7 @@ for (const id of ["paceSave", "qSave", "engUpdate", "sendAll"]){
   S.version = s.version; $("#appVer").textContent = "v" + s.version; document.title = "İndirgen " + s.version;
   $("#app").classList.remove("hidden");
   $("#logoutRow").classList.toggle("hidden", !s.auth_required);
+  $("#adminNote").classList.toggle("hidden", s.admin !== false);
   connect();
   renderJobs();
   setView(S.view);
