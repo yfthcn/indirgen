@@ -153,7 +153,7 @@ GitHub istek sınırı (saatte 60, IP başına) dolarsa arayüz "GitHub istek s�
 
 ```sh
 indirgen uninstall           # program, servis, menü girişi ve künye silinir; ayarlar kalır
-indirgen uninstall -purge    # ayarlar, motorlar, kuyruk, çerezler, oturumlar da silinir
+indirgen uninstall -purge    # ayarlar, motorlar, kuyruk, çerezler, oturumlar ve taşıma yedeği de silinir
 indirgen uninstall -purge -yes   # onay sormadan
 ```
 
@@ -175,7 +175,7 @@ indirgen uninstall -purge -yes   # onay sormadan
 | İndirilenler | `~/Downloads/İndirgen` (Ayarlar → Arşiv klasörü) | `./downloads` |
 | Kayıtlar | `journalctl --user -u indirgen -f` | `docker compose logs -f` |
 
-`$XDG_DATA_HOME` tanımlıysa `~/.local/share` yerine o kullanılır. 1.1.0'dan önce veri klasörü `~/.local/share/indirgen/` idi; 1.1.0 ilk açılışta onu kendiliğinden yeni yerine taşır. Taşımadan önce motorlar ve geçici indirme klasörleri (`engines/`, `parts/`, `temp/`) dışındaki her şeyin yedeğini `~/.local/share/kaktusdev/indirgen-yedek-<tarih>.zip` olarak yazar (her şey yerindeyse silebilirsin). Taşıma olmazsa İndirgen açılmaz, nedenini yazar; eski klasör olduğu gibi kalır.
+`$XDG_DATA_HOME` tanımlıysa `~/.local/share` yerine o kullanılır. 1.1.0'dan önce veri klasörü `~/.local/share/indirgen/` idi; 1.1.0 servisi ilk açılışta (ya da `indirgen install`) onu kendiliğinden yeni yerine taşır; kurulu motorlar çalışmaya devam eder, 1.0'ın kurduğu servis yeni klasöre göre yeniden yazılır. Taşımadan önce motorlar ve geçici indirme klasörleri (`engines/`, `parts/`, `temp/`) dışındaki her şeyin yedeğini `~/.local/share/kaktusdev/indirgen-yedek-<tarih>.zip` olarak yazar (her şey yerindeyse silebilirsin; `uninstall -purge` onu da siler). Eski klasörü kullanan bir İndirgen hâlâ çalışıyorsa hiçbir şey taşınmaz: önce onu durdur (`install` çalışan servisi kendisi durdurur). Taşıma olmazsa İndirgen açılmaz, nedenini yazar; eski klasör olduğu gibi kalır, yedek silinir. `token`, `engines`, `update`, `status` ve `uninstall` veriyi taşımaz, nerede duruyorsa oradan okur.
 
 Veri klasörünün içeriği: `config.json` (ayarlar ve token), `jobs.json` (kuyruk/geçmiş), `subscriptions.json`, `telegram.json`, `sessions.json` (oturumlar, yalnızca SHA-256 özetleri), `api-cache.json` (GitHub ETag önbelleği), `cookies/` (site başına, 0600), `archive/` (`yt-dlp.txt`, `gallery-dl.sqlite3`: "indirildi/görüldü" kayıtları), `engines/`, `parts/`, `temp/`.
 

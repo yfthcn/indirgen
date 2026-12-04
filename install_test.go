@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -85,6 +86,46 @@ func TestPeekConfigWritesNothing(t *testing.T) {
 	if _, err := os.Stat(dir); err == nil {
 		t.Fatal("PeekConfig created the data folder")
 	}
+}
+
+// uninstall -purge also deletes the move's backups (they hold the token and
+// cookies) and the then empty vendor folder; without -purge it says where
+// they stay.
+func TestUninstallMigrationBackups(t *testing.T) {
+	_, share := migrationHome(t)
+	t.Setenv("PATH", t.TempDir()) // no systemctl: the real service is never reached
+	t.Setenv("INDIRGEN_DOCKER", "")
+	cur := filepath.Join(share, "kaktusdev", "indirgen")
+	writeTree(t, cur, "config.json")
+	backup := filepath.Join(share, "kaktusdev", "indirgen-yedek-2026-12-04-120000.zip")
+	writeTree(t, filepath.Dir(backup), filepath.Base(backup))
+
+	out := captureStdout(t, func() error { return runUninstall(PeekConfig(cur), false, false) })
+	if !exists(backup) || !strings.Contains(out, backup) {
+		t.Fatalf("kept backup not shown:\n%s", out)
+	}
+	captureStdout(t, func() error { return runUninstall(PeekConfig(cur), true, true) })
+	if exists(backup) || exists(filepath.Join(share, "kaktusdev")) {
+		t.Fatal("backup or vendor folder left after -purge")
+	}
+}
+
+func captureStdout(t *testing.T, f func() error) string {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	os.Stdout = w
+	ferr := f()
+	os.Stdout = stdout
+	w.Close()
+	b, _ := io.ReadAll(r)
+	if ferr != nil {
+		t.Fatalf("%v\n%s", ferr, b)
+	}
+	return string(b)
 }
 
 // uninstall -purge deletes only a folder that is İndirgen's data folder.

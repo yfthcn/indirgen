@@ -82,8 +82,8 @@ func TestScriptToggles(t *testing.T) {
 
 func TestScriptCommands(t *testing.T) {
 	f := newFakeService(t, true, false, true)
-	if _, code := f.run("status"); code == 0 {
-		t.Fatal("status of a stopped service exits 0")
+	if _, code := f.run("status"); code != 3 {
+		t.Fatalf("status of a stopped service exits %d, want 3", code)
 	}
 	if out, code := f.run("stop"); code != 0 || strings.Contains(f.read("calls"), "--user stop") {
 		t.Fatalf("stop when stopped: %d %s", code, out)

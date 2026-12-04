@@ -132,7 +132,7 @@ go build -o indirgen .       # Go 1.27 or newer
 
 ```sh
 indirgen uninstall           # removes the program, the service, the menu entry and the künye
-indirgen uninstall -purge    # also deletes the settings, engines, queue and cookies
+indirgen uninstall -purge    # also deletes the settings, engines, queue, cookies and the move backup
 ```
 
 Downloaded files are never deleted. Docker: `docker compose down` (and delete `./data` if you like).
@@ -157,7 +157,7 @@ The engines update on their own, every 6 hours. Each one is checksum-verified an
 | Downloads | `~/Downloads/İndirgen` (Settings → Archive folder) | `./downloads` |
 | Logs | `journalctl --user -u indirgen -f` | `docker compose logs -f` |
 
-`$XDG_DATA_HOME` replaces `~/.local/share` when set. Before 1.1.0 the data folder was `~/.local/share/indirgen/`; the first start of 1.1.0 moves it into place by itself, after writing a ZIP of everything except the engines and temporary download folders (`engines/`, `parts/`, `temp/`) to `~/.local/share/kaktusdev/indirgen-yedek-<date>.zip` (delete it once all is well).
+`$XDG_DATA_HOME` replaces `~/.local/share` when set. Before 1.1.0 the data folder was `~/.local/share/indirgen/`; the first start of the 1.1.0 service (or `indirgen install`) moves it into place by itself, after writing a ZIP of everything except the engines and temporary download folders (`engines/`, `parts/`, `temp/`) to `~/.local/share/kaktusdev/indirgen-yedek-<date>.zip` (delete it once all is well; `uninstall -purge` deletes it too). While an older İndirgen still runs on the old folder nothing is moved: stop it first.
 
 **Backup**: Settings → Backup downloads one ZIP with the settings, subscriptions, cookies, the Telegram pairing and the "already downloaded" records. Restoring it keeps the address and archive folder of the installation it goes into, so a laptop backup moves into Docker as is. After reinstalling a computer: install with the one-liner, then restore the ZIP.
 

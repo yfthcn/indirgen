@@ -252,9 +252,6 @@ func installRefusal() error {
 
 // runInstall: copy the binary, write the service and the menu entry, start.
 func runInstall(cfg *Config, noLinger bool) error {
-	if err := installRefusal(); err != nil {
-		return err
-	}
 	o := newOut()
 	ip, err := userPaths()
 	if err != nil {
@@ -358,7 +355,12 @@ func runUninstall(cfg *Config, purge, yes bool) error {
 			return err
 		}
 	}
-	if purge && !yes && !confirm(fmt.Sprintf("Ayarlar, motorlar, kuyruk ve çerezler silinecek (%s). İndirilenlere dokunulmaz. Devam?", cfg.dataDir)) {
+	backups := migrationBackups()
+	where := cfg.dataDir
+	if len(backups) > 0 {
+		where += fmt.Sprintf(" ve %d taşıma yedeği", len(backups))
+	}
+	if purge && !yes && !confirm(fmt.Sprintf("Ayarlar, motorlar, kuyruk ve çerezler silinecek (%s). İndirilenlere dokunulmaz. Devam?", where)) {
 		return errors.New("vazgeçildi")
 	}
 
@@ -399,14 +401,21 @@ func runUninstall(cfg *Config, purge, yes bool) error {
 			return fmt.Errorf("veri klasörü silinemedi: %w", err)
 		}
 		o.ok("veri klasörü silindi   %s", cfg.dataDir)
-		if cfg.dataDir == vendorDataDir() {
-			_ = os.Remove(filepath.Dir(cfg.dataDir)) // the shared kaktusdev folder, only when empty
+		for _, b := range backups { // they hold the token and the cookies
+			if err := os.Remove(b); err != nil {
+				return fmt.Errorf("taşıma yedeği silinemedi: %w", err)
+			}
+			o.ok("taşıma yedeği silindi  %s", b)
 		}
+		_ = os.Remove(filepath.Dir(vendorDataDir())) // the shared kaktusdev folder, only when empty
 		if kept != "" {
 			o.warn("arşiv veri klasörünün içinde, korundu: %s", kept)
 		}
 	} else {
 		o.row("Kaldı", cfg.dataDir+o.p.dim+"  (ayarlar; tamamen silmek için: --purge)"+o.p.reset)
+		for _, b := range backups {
+			o.row("Kaldı", b+o.p.dim+"  (taşıma yedeği: token ve çerezler içerir; --purge siler)"+o.p.reset)
+		}
 	}
 	o.row("Kaldı", cfg.Library+o.p.dim+"  (indirdiklerin, sana ait)"+o.p.reset)
 	fmt.Fprintln(o.w)

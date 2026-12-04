@@ -92,6 +92,11 @@ func main() {
 	if cmd == "install" && (*listen != "" || *library != "") {
 		fatal(errors.New("install: -listen ve -library kalıcı değildir; adresi ve klasörü kurduktan sonra Ayarlar'dan ya da config.json'dan değiştir"))
 	}
+	if cmd == "install" {
+		if err := installRefusal(); err != nil { // before the data folder is moved
+			fatal(err)
+		}
+	}
 	if cmd == "uninstall" || cmd == "status" {
 		cfg := installedConfig(*dataDir, dataFlag)
 		if *listen != "" {
@@ -106,7 +111,7 @@ func main() {
 		return
 	}
 
-	cfg := runConfig(*dataDir, *listen, *library)
+	cfg := runConfig(cmd, *dataDir, dataFlag, *listen, *library)
 
 	switch cmd {
 	case "serve":
@@ -130,14 +135,20 @@ func main() {
 }
 
 // runConfig loads the config for the commands that run İndirgen, with this
-// run's -listen and -library on top.
-func runConfig(dataDir, listen, library string) *Config {
+// run's -listen and -library on top. Only serve and install move a pre-1.1.0
+// data folder; the other commands use it where it is.
+func runConfig(cmd, dataDir string, dataFlag bool, listen, library string) *Config {
 	if abs, err := filepath.Abs(dataDir); err == nil {
 		dataDir = abs // the unit file needs an absolute path
 	}
-	dataDir, err := migrateDataDir(dataDir)
-	if err != nil {
-		fatal(err)
+	if cmd == "serve" || cmd == "install" {
+		var err error
+		if dataDir, err = migrateDataDir(dataDir, dataFlag, cmd == "install"); err != nil {
+			fatal(err)
+		}
+	} else {
+		to, from := legacyDataMove(dataDir, dataFlag)
+		dataDir = cmp.Or(from, to)
 	}
 	cfg, err := LoadConfig(dataDir)
 	if err != nil {
@@ -159,12 +170,13 @@ func runConfig(dataDir, listen, library string) *Config {
 // status and uninstall look at: the data folder the installed service
 // uses, unless -data names another one.
 func installedConfig(dataDir string, dataFlag bool) *Config {
+	given := dataFlag
 	if ip, err := userPaths(); err == nil && !dataFlag {
 		if d := unitDataDir(ip.Unit); d != "" {
-			dataDir = d
+			dataDir, given = d, true
 		}
 	}
-	to, from := legacyDataMove(dataDir)
+	to, from := legacyDataMove(dataDir, given)
 	return PeekConfig(cmp.Or(from, to))
 }
 
