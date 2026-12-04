@@ -25,7 +25,8 @@ command = "indirgen serve"
 [install]
 # Settings, engines, queue, cookies and sessions all live in the one data
 # folder (INDIRGEN_DATA overrides it); there is no separate config, cache or
-# state folder. Downloads (default ~/Downloads/İndirgen) are the user's and
+# state folder. A move from the pre-1.1 data folder leaves a backup ZIP next
+# to it (removed by -purge). Downloads (default ~/Downloads/İndirgen) are the user's and
 # are never removed.
 bin = "~/.local/bin/indirgen"
 data = "~/.local/share/kaktusdev/indirgen/"
@@ -33,6 +34,8 @@ extra = [
   "~/.config/systemd/user/indirgen.service",
   "~/.local/share/applications/indirgen.desktop",
   "~/.local/share/icons/hicolor/scalable/apps/indirgen.svg",
+  "~/.local/share/kunye/indirgen.toml",
+  "~/.local/share/kaktusdev/indirgen-yedek-*.zip",
 ]
 uninstall = "indirgen uninstall -purge"
 
