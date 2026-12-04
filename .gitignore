@@ -31,3 +31,7 @@ indirgen-yedek-*.zip
 
 # Private technical notes (home network details); kept out of the repository
 /INDIRGEN-TEKNIK.md
+
+# Local console launcher and its portable data (not part of the app)
+/indirgen-konsol.sh
+/tasinabilir/
