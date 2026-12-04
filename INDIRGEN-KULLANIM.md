@@ -143,7 +143,7 @@ GitHub istek sınırı (saatte 60, IP başına) dolarsa arayüz "GitHub istek s�
 ## 4. Kaldırma
 
 ```sh
-indirgen uninstall           # program, servis ve menü girişi silinir; ayarlar kalır
+indirgen uninstall           # program, servis, menü girişi ve künye silinir; ayarlar kalır
 indirgen uninstall -purge    # ayarlar, motorlar, kuyruk, çerezler, oturumlar da silinir
 indirgen uninstall -purge -yes   # onay sormadan
 ```
@@ -162,6 +162,7 @@ indirgen uninstall -purge -yes   # onay sormadan
 | Ayarlar, motorlar, kuyruk, çerezler | `~/.local/share/kaktusdev/indirgen/` | `./data` |
 | Servis | `~/.config/systemd/user/indirgen.service` | `compose.yaml` |
 | Menü girişi | `~/.local/share/applications/indirgen.desktop` | – |
+| Künye (kurulu uygulamalar kaydı, Buyruk okur) | `~/.local/share/kunye/indirgen.toml` | – |
 | İndirilenler | `~/Downloads/İndirgen` (Ayarlar → Arşiv klasörü) | `./downloads` |
 | Kayıtlar | `journalctl --user -u indirgen -f` | `docker compose logs -f` |
 

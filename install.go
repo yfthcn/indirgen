@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"cmp"
+	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -26,6 +27,7 @@ import (
 //	~/.config/systemd/user/indirgen.service                 starts it with the session (or at boot, with linger)
 //	~/.local/share/applications/indirgen.desktop            menu entry, opens the web UI
 //	~/.local/share/icons/hicolor/scalable/apps/indirgen.svg its icon
+//	~/.local/share/kunye/indirgen.toml                      the künye: launchers (Buyruk) see it installed
 //
 // The archive folder belongs to the user: uninstall never touches it, and
 // keeps the data folder unless --purge is given.
@@ -33,8 +35,11 @@ import (
 
 const serviceName = "indirgen.service"
 
+//go:embed kunye.toml
+var kunyeFile string
+
 type installPaths struct {
-	Bin, Unit, Desktop, Icon string
+	Bin, Unit, Desktop, Icon, Kunye string
 }
 
 func userPaths() (installPaths, error) {
@@ -49,6 +54,7 @@ func userPaths() (installPaths, error) {
 		Unit:    filepath.Join(cfgHome, "systemd", "user", serviceName),
 		Desktop: filepath.Join(dataHome, "applications", project.Name+".desktop"),
 		Icon:    filepath.Join(dataHome, "icons", "hicolor", "scalable", "apps", project.Name+".svg"),
+		Kunye:   filepath.Join(dataHome, "kunye", project.Name+".toml"),
 	}, nil
 }
 
@@ -279,6 +285,11 @@ func runInstall(cfg *Config, noLinger bool) error {
 			o.ok("menü girişi    %s", ip.Desktop)
 		}
 	}
+	if err := writeFile(ip.Kunye, kunyeFile, 0o644); err != nil {
+		o.warn("künye kaydı yazılamadı: %v", err)
+	} else {
+		o.ok("künye kaydı    %s", ip.Kunye)
+	}
 
 	if !sd {
 		o.warn("systemd kullanıcı servisi yok: İndirgen'i elle başlat: %s", ip.Bin)
@@ -376,6 +387,8 @@ func runUninstall(cfg *Config, purge, yes bool) error {
 		_ = os.Remove(f)
 	}
 	o.ok("menü girişi silindi")
+	_ = os.Remove(ip.Kunye)
+	o.ok("künye kaydı silindi")
 	for _, f := range []string{ip.Bin, ip.Bin + ".old", ip.Bin + ".new"} {
 		_ = os.Remove(f)
 	}

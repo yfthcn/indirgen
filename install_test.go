@@ -42,7 +42,7 @@ func TestUserPathsFollowXDG(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", "/data/share")
 	p, _ := userPaths()
 	if p.Bin != "/home/u/.local/bin/indirgen" || p.Unit != "/home/u/.config/systemd/user/indirgen.service" ||
-		p.Desktop != "/data/share/applications/indirgen.desktop" {
+		p.Desktop != "/data/share/applications/indirgen.desktop" || p.Kunye != "/data/share/kunye/indirgen.toml" {
 		t.Fatalf("%+v", p)
 	}
 }

@@ -129,7 +129,7 @@ go build -o indirgen .       # Go 1.27 or newer
 ## Uninstall
 
 ```sh
-indirgen uninstall           # removes the program, the service and the menu entry
+indirgen uninstall           # removes the program, the service, the menu entry and the künye
 indirgen uninstall -purge    # also deletes the settings, engines, queue and cookies
 ```
 
@@ -151,6 +151,7 @@ The engines update on their own, every 6 hours. Each one is checksum-verified an
 | Settings, engines, queue, cookies | `~/.local/share/kaktusdev/indirgen/` | `./data` |
 | Service | `~/.config/systemd/user/indirgen.service` | `compose.yaml` |
 | Menu entry | `~/.local/share/applications/indirgen.desktop` | – |
+| Künye (app registry, read by launchers) | `~/.local/share/kunye/indirgen.toml` | – |
 | Downloads | `~/Downloads/İndirgen` (Settings → Archive folder) | `./downloads` |
 | Logs | `journalctl --user -u indirgen -f` | `docker compose logs -f` |
 
