@@ -126,6 +126,8 @@ go build -o indirgen .       # Go 1.27 or newer
 ./indirgen install           # or just ./indirgen to run it in the terminal
 ```
 
+`./indirgen.sh` in the repository starts the installed service when it is stopped and stops it when it runs; `./indirgen.sh start|stop|restart|status|open|logs` does one thing (messages in Turkish).
+
 ## Uninstall
 
 ```sh

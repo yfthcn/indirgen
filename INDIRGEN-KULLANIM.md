@@ -115,6 +115,15 @@ systemctl --user stop indirgen
 journalctl --user -u indirgen -f          # canlı kayıtlar
 ```
 
+Kısayolu, depodaki `indirgen.sh` (kurulu servisi yönetir; servis yoksa nasıl kurulacağını söyler):
+```sh
+./indirgen.sh                  # çalışıyorsa durdurur, durmuşsa başlatır
+./indirgen.sh start            # başlatır, arayüz yanıt verene kadar bekler
+./indirgen.sh stop | restart | status
+./indirgen.sh open             # http://127.0.0.1:8899 tarayıcıda
+./indirgen.sh logs             # canlı kayıtlar
+```
+
 Docker:
 ```sh
 docker compose logs -f
