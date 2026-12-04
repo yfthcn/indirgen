@@ -36,6 +36,7 @@ Kullanım:
   indirgen engines [update|force]                              motor durumu / güncelle
   indirgen token                                               erişim token'ını göster
   indirgen update                                              İndirgen'i en son sürüme güncelle
+  indirgen pair [-listen addr]                                 eşleştirme kodu ve bağlantısı (Docker'da ilk giriş)
   indirgen health [-listen addr]                               çalışıyor mu (Docker healthcheck)
   indirgen version
 
@@ -72,6 +73,8 @@ func main() {
 		return
 	case "health":
 		os.Exit(health(*listen))
+	case "pair":
+		os.Exit(runPair(*listen, os.Stdout, os.Stderr))
 	case "serve", "engines", "token", "update", "install", "uninstall", "status":
 	default:
 		usage()
@@ -189,17 +192,13 @@ func healthCheck(addr string, w io.Writer) int {
 	if w == nil {
 		w = io.Discard
 	}
-	addr = cmp.Or(addr, "127.0.0.1:8899")
-	host, port, err := net.SplitHostPort(addr)
+	base, err := localBase(addr)
 	if err != nil {
 		fmt.Fprintln(w, "health:", err)
 		return 1
 	}
-	if host == "" || host == "0.0.0.0" || host == "::" {
-		host = "127.0.0.1"
-	}
 	c := &http.Client{Timeout: 3 * time.Second}
-	resp, err := c.Get("http://" + net.JoinHostPort(host, port) + "/api/session")
+	resp, err := c.Get(base + "/api/session")
 	if err != nil {
 		fmt.Fprintln(w, "health:", err)
 		return 1
@@ -210,6 +209,20 @@ func healthCheck(addr string, w io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// localBase is the URL of the İndirgen listening on addr (default
+// 127.0.0.1:8899), reached from this machine: an unspecified address is
+// asked on loopback.
+func localBase(addr string) (string, error) {
+	host, port, err := net.SplitHostPort(cmp.Or(addr, "127.0.0.1:8899"))
+	if err != nil {
+		return "", err
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port), nil
 }
 
 func envOr(k, def string) string {

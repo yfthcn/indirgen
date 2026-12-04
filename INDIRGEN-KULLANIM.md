@@ -46,6 +46,7 @@ docker compose up -d
 docker compose exec indirgen indirgen token
 ```
 
+- **İlk giriş:** Token bağlantı eklemeye ve indirmeye yeter; ayarlar için eşleştirilmiş tarayıcı gerekir ve Docker'da tarayıcı "bu bilgisayar" sayılmaz (Docker ağından gelir). İlk eşleştirme için `docker compose exec indirgen indirgen pair` çalıştır: kısa kodu ve eşleştirme bağlantısını yazar (5 dakika geçerli, tek kullanımlık). Kodu giriş ekranında "Eşleştirme kodu" sekmesine yaz ya da bağlantıyı aç. Bağlantı konteynerin kendi adresini taşır; açılmazsa kodu kullan.
 - İmaj: `ghcr.io/yfthcn/indirgen` (amd64 ve arm64). İçinde yalnızca İndirgen var; motorlar `./data` içine iner ve orada güncellenir.
 - `.env`: `PUID`, `PGID`, `INDIRGEN_BIND` (varsayılan `127.0.0.1`), `INDIRGEN_PORT`, klasörler, `TZ`, `INDIRGEN_ALLOWED_HOSTS`, `INDIRGEN_TAG`.
 - Makineye özel büyük değişiklikler (ör. yalnızca VPN adresinde yayınlama, kaynak sınırları) `compose.override.yaml` içine yazılır. Git bu dosyayı yok sayar. Örnek: `compose.override.example.yaml`.
@@ -96,6 +97,7 @@ indirgen [serve] [-listen addr] [-data dir] [-library dir]  web arayüzünü ba�
 indirgen engines [update|force]                             motor durumu / güncelle
 indirgen token                                              erişim token'ını göster
 indirgen update                                             İndirgen'i en son sürüme güncelle
+indirgen pair [-listen addr]                                eşleştirme kodu ve bağlantısı (Docker'da ilk giriş)
 indirgen health [-listen addr]                              çalışıyor mu (Docker healthcheck)
 indirgen version
 indirgen help

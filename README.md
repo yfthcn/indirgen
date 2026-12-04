@@ -57,6 +57,14 @@ docker compose exec indirgen indirgen token
 
 Open `http://127.0.0.1:8899` on the server and enter the token. The image (`ghcr.io/yfthcn/indirgen`, amd64 and arm64) holds only İndirgen; the engines download into `./data` and update themselves there.
 
+The token is enough to add and download, but settings need a paired browser, and in Docker the browser does not count as "this computer" (it arrives from the Docker network). For the first pairing run:
+
+```sh
+docker compose exec indirgen indirgen pair
+```
+
+It prints a short code and the pairing link, valid for 5 minutes and for one use. Type the code on the login page under "Eşleştirme kodu", or open the link. The link carries the container's own address; if it does not open, use the code.
+
 - Settings that differ per machine go into `.env` (user id, bind address, port, folders, time zone).
 - Larger changes, such as publishing only on a VPN address, go into `compose.override.yaml`. Compose merges it automatically and git ignores it. See `compose.override.example.yaml`.
 - Docker's published ports bypass `ufw`: widen `INDIRGEN_BIND` deliberately.
@@ -239,7 +247,7 @@ MIT licensed (see `LICENSE`). İndirgen is a tool for downloading media you are 
 
 **Kurulum (Linux):** `curl -fsSL https://github.com/yfthcn/indirgen/releases/latest/download/install.sh | sh` sonra **http://127.0.0.1:8899**. `sudo` gerekmez; program `~/.local/bin`'e, kullanıcı servisi systemd'ye kurulur.
 
-**Docker:** `compose.yaml` ile `.env.example`'ı indir (`.env` olarak kaydet), `mkdir -p data downloads`, `docker compose up -d`; token için `docker compose exec indirgen indirgen token`.
+**Docker:** `compose.yaml` ile `.env.example`'ı indir (`.env` olarak kaydet), `mkdir -p data downloads`, `docker compose up -d`; token için `docker compose exec indirgen indirgen token`; ayarlar için eşleştirme kodu `docker compose exec indirgen indirgen pair` ile alınır ve giriş ekranında "Eşleştirme kodu" sekmesine yazılır.
 
 **Windows ve macOS:** yerel kurulum yok, Docker Desktop ile çalışır (PowerShell ve zsh komutları: "Windows and macOS (Docker Desktop)"). Firefox oturumları konteynerde kullanılamaz, `cookies.txt` içe aktar. Telefondan erişim için `.env`'de `INDIRGEN_BIND=0.0.0.0` yap ve güvenlik duvarında 8899 numaralı porta izin ver. Docker Desktop'ta "oturum açılınca başlat" açık olmalı. Apple Silicon'da arm64 imajında gallery-dl yok; galeriler için `compose.override.yaml`'a `platform: linux/amd64` ekle (Rosetta). Bu kurulum Windows ve macOS'ta test edilmedi (deneysel).
 
