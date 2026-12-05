@@ -46,12 +46,27 @@ Ortam: INDIRGEN_DATA, GITHUB_TOKEN (opsiyonel, API limiti için)
 `)
 }
 
-func main() {
-	args := os.Args[1:]
-	cmd := "serve"
-	if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
-		cmd, args = args[0], args[1:]
+// splitCommand takes the command from the first argument. Without one it is
+// serve; the version and help flag spellings are commands, because the flag
+// set does not define them.
+func splitCommand(args []string) (string, []string) {
+	if len(args) == 0 || args[0] == "" {
+		return "serve", args
 	}
+	switch args[0] {
+	case "-v", "-version", "--version":
+		return "version", args[1:]
+	case "-h", "-help", "--help":
+		return "help", args[1:]
+	}
+	if args[0][0] == '-' {
+		return "serve", args
+	}
+	return args[0], args[1:]
+}
+
+func main() {
+	cmd, args := splitCommand(os.Args[1:])
 
 	fsg := flag.NewFlagSet("indirgen", flag.ExitOnError)
 	fsg.Usage = usage
@@ -65,10 +80,10 @@ func main() {
 	_ = fsg.Parse(args)
 
 	switch cmd {
-	case "version", "-v", "--version":
+	case "version":
 		fmt.Println(versionLine())
 		return
-	case "help", "-h", "--help":
+	case "help":
 		usage()
 		return
 	case "health":
