@@ -1,0 +1,80 @@
+name: "Bug report"
+description: "Something does not work as it should"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public.** Before you submit, remove your access token, Telegram bot key, cookies, private links, user names, file paths, host names and IP addresses.\nReport security problems [privately](https://github.com/yfthcn/indirgen/security/advisories/new)."
+  - type: textarea
+    id: what
+    attributes:
+      label: "What happened?"
+      description: "What did you do, what did you expect, and what happened instead?"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce"
+      placeholder: "1. Open İndirgen\n2. ..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "İndirgen version"
+      description: "Settings → About, or `indirgen version`"
+      placeholder: "1.2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: "How did you install it?"
+      options:
+        - "Linux install script"
+        - "Docker on Linux"
+        - "Docker Desktop on Windows or macOS"
+        - "Built from source"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: "Operating system and version"
+      placeholder: "Kubuntu 26.04"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: "Browser (optional)"
+      placeholder: "Firefox"
+    validations:
+      required: false
+  - type: input
+    id: site
+    attributes:
+      label: "Website (optional)"
+      description: "Which website was the link from? The site's name is enough; do not post private links."
+      placeholder: "youtube.com"
+    validations:
+      required: false
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: "Diagnostics (optional)"
+      description: "\"Report a bug\" on the About screen fills this in; \"Copy diagnostics\" there also adds your folder paths. Check it before you submit."
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Before you submit"
+      options:
+        - label: "I use the latest release."
+          required: true
+        - label: "I removed secrets and personal data from this report."
+          required: true

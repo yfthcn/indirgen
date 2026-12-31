@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ideas and questions / Fikir ve sorular
+    url: https://github.com/yfthcn/indirgen/discussions
+    about: Ask a question or suggest a feature. / Soru sor ya da özellik öner.
+  - name: Security vulnerability / Güvenlik açığı
+    url: https://github.com/yfthcn/indirgen/security/advisories/new
+    about: Report it privately, not as an issue. / Issue açma, gizli olarak bildir.

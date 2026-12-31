@@ -1,0 +1,80 @@
+name: "Hata bildirimi (Türkçe)"
+description: "Bir şey olması gerektiği gibi çalışmıyor"
+title: "[Hata] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Bu sayfayı herkes görür.** Göndermeden önce erişim token'ını, Telegram bot anahtarını, çerezleri, özel bağlantıları, kullanıcı adlarını, dosya yollarını, bilgisayar adlarını ve IP adreslerini sil.\nGüvenlik sorunlarını [gizli olarak](https://github.com/yfthcn/indirgen/security/advisories/new) bildir."
+  - type: textarea
+    id: what
+    attributes:
+      label: "Ne oldu?"
+      description: "Ne yaptın, ne bekliyordun, onun yerine ne oldu?"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Hatayı yeniden oluşturma adımları"
+      placeholder: "1. İndirgen'i aç\n2. ..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "İndirgen sürümü"
+      description: "Ayarlar → Hakkında ya da `indirgen version`"
+      placeholder: "1.2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: "Nasıl kurdun?"
+      options:
+        - "Linux kurulum betiği"
+        - "Linux'ta Docker"
+        - "Windows ya da macOS'ta Docker Desktop"
+        - "Kaynak koddan derledim"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: "İşletim sistemi ve sürümü"
+      placeholder: "Kubuntu 26.04"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: "Tarayıcı (isteğe bağlı)"
+      placeholder: "Firefox"
+    validations:
+      required: false
+  - type: input
+    id: site
+    attributes:
+      label: "Site (isteğe bağlı)"
+      description: "Bağlantı hangi sitedendi? Sitenin adı yeter; özel bağlantı paylaşma."
+      placeholder: "youtube.com"
+    validations:
+      required: false
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: "Tanılama bilgisi (isteğe bağlı)"
+      description: "Hakkında ekranındaki \"Hata bildir\" bunu doldurur; oradaki \"Tanılama bilgisini kopyala\" klasör yollarını da ekler. Göndermeden önce gözden geçir."
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Göndermeden önce"
+      options:
+        - label: "Son sürümü kullanıyorum."
+          required: true
+        - label: "Bu bildirimden gizli ve kişisel bilgileri sildim."
+          required: true

@@ -1,0 +1,30 @@
+# Build output
+/dist/
+/indirgen
+*.tmp
+
+# Personal data must never be committed. İndirgen keeps it outside the
+# repository (~/.local/share/kaktusdev/indirgen, or ./data with Docker); these lines are
+# the safety net for copies that end up here by accident.
+/data/
+/downloads/
+.env
+compose.override.yaml
+config.json
+jobs.json
+subscriptions.json
+telegram.json
+sessions.json
+api-cache.json
+cookies/
+archive/
+engines/
+*cookies*.txt
+indirgen-yedek-*.zip
+
+# Local editor and assistant settings
+.claude/settings.local.json
+
+# Site tools and UI tests (their package-lock.json pins them)
+/site/tools/node_modules/
+/tools/ui-tests/node_modules/
